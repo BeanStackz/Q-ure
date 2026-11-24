@@ -1,0 +1,4 @@
+CREATE TABLE schema_health_check (
+    id UUID PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -1,0 +1,97 @@
+package com.beanstack.qure.identity.domain;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+
+@Entity 
+@Table (name = "users")
+public class User {
+
+    @Id 
+    @GeneratedValue (strategy = jakarta.persistence.GenerationType.UUID)
+    private UUID id;
+
+    @Column (nullable = false, unique = true, length = 255)
+    private String email;
+
+    @Column (name = "password_hash", nullable = false)
+    private String passwordHash;
+
+    @Column (nullable = false, length = 30)
+    @Enumerated (jakarta.persistence.EnumType.STRING)
+    private Role role;
+
+    @Column (name = "is_active", nullable = false)
+    private boolean active = true;
+
+    @Column (name = "email_verified", nullable = false)
+    private boolean emailVerified = false;
+
+    @Column (name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column (name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @PrePersist 
+    void onCreate() {
+        Instant now = Instant.now();
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    @PreUpdate 
+    void onUpdate() {
+        this.updatedAt = Instant.now();
+    }
+
+    protected User() {}
+
+    public User(String email, String passwordHash, Role role) {
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.role = role;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void deactivate() {
+        this.active = false;
+    }
+
+    public void activate() {
+        this.active = true;
+    }
+    
+}
