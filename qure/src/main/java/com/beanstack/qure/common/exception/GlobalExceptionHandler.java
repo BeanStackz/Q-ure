@@ -52,4 +52,42 @@ public class GlobalExceptionHandler {
                         )
                 );
     }
+
+    @ExceptionHandler({
+        InvalidRefreshTokenException.class,
+        RefreshTokenReuseException.class
+    })
+    public ResponseEntity<?> handleRefreshTokenException(
+            RuntimeException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponse.error(
+                        "Invalid or expired refresh token"
+                ));
+    }
+
+    @ExceptionHandler(
+        org.springframework.security.core.AuthenticationException.class
+    )
+    public ResponseEntity<?> handleAuthenticationException(
+            org.springframework.security.core.AuthenticationException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponse.error(
+                        "Invalid email or password"
+                ));
+    }
+
+    @ExceptionHandler (EmailAlreadyExistsException.class)
+    public ResponseEntity<?> handleEmailAlreadyExistsException(
+            EmailAlreadyExistsException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error(
+                        exception.getMessage()
+                ));
+    }
 }

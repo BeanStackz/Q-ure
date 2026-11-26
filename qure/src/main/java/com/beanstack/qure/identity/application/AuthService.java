@@ -1,5 +1,7 @@
 package com.beanstack.qure.identity.application;
 
+import java.util.UUID;
+
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -91,5 +93,34 @@ public class AuthService {
                 "Bearer",
                 900
         );
+    }
+
+    public AuthResponse refresh(String rawRefreshToken) {
+
+        RefreshTokenService.RotatedToken rotated =
+                refreshTokenService.rotate(rawRefreshToken);
+
+        User user = rotated.user();
+
+        String newAccessToken =
+                jwtService.generateAccessToken(user);
+
+        return new AuthResponse(
+                user.getId(),
+                user.getEmail(),
+                user.getRole().name(),
+                newAccessToken,
+                rotated.refreshToken(),
+                "Bearer",
+                900
+        );
+    }
+
+    public void logout(String refreshToken) {
+        refreshTokenService.revoke(refreshToken);
+    }
+
+    public void logoutAll(UUID userId) {
+        refreshTokenService.revokeAll(userId);
     }
 }

@@ -13,8 +13,9 @@ import com.beanstack.qure.identity.domain.RefreshToken;
 
 import jakarta.persistence.LockModeType;
 
-public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
-    
+public interface RefreshTokenRepository
+        extends JpaRepository<RefreshToken, UUID> {
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT t FROM RefreshToken t
@@ -28,6 +29,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Query("""
         SELECT t FROM RefreshToken t
         WHERE t.familyId = :familyId
+        ORDER BY t.createdAt
     """)
     List<RefreshToken> findFamilyForUpdate(
             @Param("familyId") UUID familyId

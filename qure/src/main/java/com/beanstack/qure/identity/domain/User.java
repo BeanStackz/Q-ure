@@ -42,6 +42,9 @@ public class User {
     @Column (name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword = false;
+
     @PrePersist 
     void onCreate() {
         Instant now = Instant.now();
@@ -60,6 +63,18 @@ public class User {
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
+    }
+
+    public User(
+            String email,
+            String passwordHash,
+            Role role,
+            boolean mustChangePassword
+    ) {
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.role = role;
+        this.mustChangePassword = mustChangePassword;
     }
 
     public UUID getId() {
@@ -93,5 +108,18 @@ public class User {
     public void activate() {
         this.active = true;
     }
-    
+
+    public boolean mustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void changePassword(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+        this.mustChangePassword = false;
+    }
+
+    public void requirePasswordChange() {
+        this.mustChangePassword = true;
+    }
+        
 }

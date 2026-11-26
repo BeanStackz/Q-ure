@@ -54,21 +54,8 @@ public class RefreshToken {
         this.createdAt = Instant.now();
     }
 
-    public void revoke() {
-        this.revokedAt = Instant.now();
-    }
-
-    public void replaceWith(UUID newTokenId) {
-        this.revoke();
-        this.replacedByTokenId = newTokenId;
-    }
-
     public boolean isRevoked() {
         return revokedAt != null;
-    }
-
-    public boolean isExpired() {
-        return !expiresAt.isAfter(Instant.now());
     }
 
     public UUID getId() {
@@ -94,4 +81,28 @@ public class RefreshToken {
     public Instant getRevokedAt() {
         return revokedAt;
     }
+
+    public boolean isReplaced() {
+        return replacedByTokenId != null;
+    }
+
+    public void replaceWith(UUID newTokenId) {
+        this.revokedAt = Instant.now();
+        this.replacedByTokenId = newTokenId;
+    }
+
+    public void revoke() {
+        if (this.revokedAt == null) {
+            this.revokedAt = Instant.now();
+        }
+    }
+
+    public boolean isExpired() {
+        return !expiresAt.isAfter(Instant.now());
+    }
+
+    public UUID getReplacedByTokenId() {
+        return replacedByTokenId;
+    }
+
 }
