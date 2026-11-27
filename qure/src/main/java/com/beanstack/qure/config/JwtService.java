@@ -40,6 +40,10 @@ public class JwtService {
                 .subject(user.getId().toString())
                 .id(UUID.randomUUID().toString())
                 .claim("role", user.getRole().name())
+                .claim(
+					"pwd_change_required",
+					user.mustChangePassword()
+				)
                 .build();
 
         JwsHeader header = JwsHeader

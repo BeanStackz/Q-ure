@@ -2,12 +2,13 @@ package com.beanstack.qure.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -21,18 +22,33 @@ public class SecurityConfig {
             HttpSecurity http
     ) throws Exception {
 
-        JwtGrantedAuthoritiesConverter authoritiesConverter =
-                new JwtGrantedAuthoritiesConverter();
+        JwtGrantedAuthoritiesConverter roleConverter = new JwtGrantedAuthoritiesConverter();
 
-        authoritiesConverter.setAuthoritiesClaimName("role");
-        authoritiesConverter.setAuthorityPrefix("ROLE_");
+        roleConverter.setAuthoritiesClaimName("role");
+        roleConverter.setAuthorityPrefix("ROLE_");
 
         JwtAuthenticationConverter jwtConverter =
                 new JwtAuthenticationConverter();
 
-        jwtConverter.setJwtGrantedAuthoritiesConverter(
-                authoritiesConverter
-        );
+        jwtConverter.setJwtGrantedAuthoritiesConverter(jwt -> {
+
+            var authorities = new java.util.ArrayList<>(
+                    roleConverter.convert(jwt)
+            );
+
+            Boolean mustChange =
+                    jwt.getClaim("pwd_change_required");
+
+            if (Boolean.TRUE.equals(mustChange)) {
+                authorities.add(
+                        new SimpleGrantedAuthority(
+                                "PWD_CHANGE_REQUIRED"
+                        )
+                );
+            }
+
+            return authorities;
+        });
 
         http
             .csrf(csrf -> csrf.disable())
@@ -49,20 +65,41 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
 
                 .requestMatchers(
-                    "/api/v1/auth/**",
+                    "/api/v1/auth/register",
+                    "/api/v1/auth/login",
+                    "/api/v1/auth/refresh",
+                    "/api/v1/auth/logout",
+                    "/api/v1/auth/verify-email",
+                    "/api/v1/auth/resend-verification",
+                    "/api/v1/auth/forgot-password",
+                    "/api/v1/auth/reset-password",
                     "/actuator/health"
                 ).permitAll()
 
                 .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/v1/doctors",
-                    "/api/v1/doctors/*"
+                    "/api/v1/auth/change-password",
+                    "/api/v1/auth/logout-all"
                 ).authenticated()
 
                 .requestMatchers("/api/v1/admin/**")
                     .hasRole("ADMIN")
 
-                .anyRequest().authenticated()
+                .anyRequest().access((authentication, context) -> {
+
+                    var current = authentication.get();
+
+                    boolean mustChangePassword =
+                            current.getAuthorities().stream()
+                                    .anyMatch(authority ->
+                                            authority.getAuthority()
+                                                    .equals("PWD_CHANGE_REQUIRED")
+                                    );
+
+                    return new AuthorizationDecision(
+                            current.isAuthenticated()
+                                    && !mustChangePassword
+                    );
+                })
             )
 
             .oauth2ResourceServer(oauth2 ->

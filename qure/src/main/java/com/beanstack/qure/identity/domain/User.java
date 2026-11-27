@@ -101,6 +101,14 @@ public class User {
         return emailVerified;
     }
 
+    public void verifyEmail() {
+        this.emailVerified = true;
+    }
+    
+    public void markEmailVerified() {
+        this.emailVerified = true;
+    }
+
     public void deactivate() {
         this.active = false;
     }

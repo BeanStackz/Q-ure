@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.beanstack.qure.common.response.ApiResponse;
 import com.beanstack.qure.identity.api.dto.AuthResponse;
+import com.beanstack.qure.identity.api.dto.ChangePasswordRequest;
 import com.beanstack.qure.identity.api.dto.LoginRequest;
 import com.beanstack.qure.identity.api.dto.RefreshRequest;
 import com.beanstack.qure.identity.api.dto.RegisterRequest;
@@ -104,4 +105,22 @@ public class AuthController {
                 )
         );
     }
+
+    @PostMapping("/change-password")
+	public ResponseEntity<?> changePassword(
+			@AuthenticationPrincipal Jwt jwt,
+			@Valid @RequestBody ChangePasswordRequest request
+	) {
+
+		UUID userId = UUID.fromString(jwt.getSubject());
+
+		authService.changePassword(userId, request);
+
+		return ResponseEntity.ok(
+				ApiResponse.success(
+						"Password changed successfully. Please login again.",
+						null
+				)
+		);
+	}
 }

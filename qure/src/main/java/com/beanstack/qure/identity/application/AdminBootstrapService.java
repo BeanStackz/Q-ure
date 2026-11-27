@@ -50,6 +50,7 @@ public class AdminBootstrapService {
                 false
         );
 
+        admin.markEmailVerified();
         userRepository.save(admin);
 
         return true;

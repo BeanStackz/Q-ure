@@ -90,4 +90,17 @@ public class GlobalExceptionHandler {
                         exception.getMessage()
                 ));
     }
+
+    @ExceptionHandler(
+			org.springframework.security.authentication.BadCredentialsException.class
+	)
+	public ResponseEntity<?> handleBadCredentials(
+			org.springframework.security.authentication.BadCredentialsException exception
+	) {
+		return ResponseEntity
+				.status(HttpStatus.UNAUTHORIZED)
+				.body(
+						ApiResponse.error("Invalid credentials")
+				);
+	}
 }

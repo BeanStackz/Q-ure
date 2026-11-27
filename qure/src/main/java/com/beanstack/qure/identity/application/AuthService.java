@@ -3,6 +3,7 @@ package com.beanstack.qure.identity.application;
 import java.util.UUID;
 
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.beanstack.qure.config.JwtService;
 import com.beanstack.qure.identity.api.dto.AuthResponse;
+import com.beanstack.qure.identity.api.dto.ChangePasswordRequest;
 import com.beanstack.qure.identity.api.dto.LoginRequest;
 import com.beanstack.qure.identity.api.dto.RegisterRequest;
 import com.beanstack.qure.identity.domain.Role;
@@ -115,6 +117,45 @@ public class AuthService {
                 900
         );
     }
+
+    @Transactional
+	public void changePassword(
+			UUID userId,
+			ChangePasswordRequest request
+	) {
+
+		User user = userRepository.findById(userId)
+				.orElseThrow(() ->
+						new IllegalArgumentException("User not found")
+				);
+
+		if (!passwordEncoder.matches(
+				request.currentPassword(),
+				user.getPasswordHash()
+		)) {
+			throw new BadCredentialsException(
+					"Current password is incorrect"
+			);
+		}
+
+		if (passwordEncoder.matches(
+				request.newPassword(),
+				user.getPasswordHash()
+		)) {
+			throw new IllegalArgumentException(
+					"New password must be different"
+			);
+		}
+
+		user.changePassword(
+				passwordEncoder.encode(request.newPassword())
+		);
+
+		userRepository.save(user);
+
+		// Revoke all refresh-token sessions.
+		refreshTokenService.revokeAll(userId);
+	}
 
     public void logout(String refreshToken) {
         refreshTokenService.revoke(refreshToken);
