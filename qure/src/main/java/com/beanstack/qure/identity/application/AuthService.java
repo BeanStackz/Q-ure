@@ -66,7 +66,7 @@ public class AuthService {
         User savedUser = userRepository.save(user);
 		
 		emailVerificationService.sendVerificationEmail(savedUser);
-
+        System.out.println("Verification email sent to: " + savedUser.getEmail());
         return ResponseEntity.status(201).body(Map.of("message", "Patient registered successfully now verify email"));
     }
 

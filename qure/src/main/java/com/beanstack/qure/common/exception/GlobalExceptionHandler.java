@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.beanstack.qure.common.response.ApiResponse;
+import com.beanstack.qure.patient.exception.InvalidPatientAccountException;
+import com.beanstack.qure.patient.exception.PatientAccountNotFoundException;
+import com.beanstack.qure.patient.exception.PatientProfileNotFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -102,5 +105,29 @@ public class GlobalExceptionHandler {
 				.body(
 						ApiResponse.error("Invalid credentials")
 				);
+	}
+
+	@ExceptionHandler(PatientProfileNotFoundException.class)
+	public ResponseEntity<ApiResponse<Void>> handlePatientProfileNotFound(
+			PatientProfileNotFoundException ex
+	) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+				.body(ApiResponse.error(ex.getMessage()));
+	}
+
+	@ExceptionHandler(PatientAccountNotFoundException.class)
+	public ResponseEntity<ApiResponse<Void>> handlePatientAccountNotFound(
+			PatientAccountNotFoundException ex
+	) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+				.body(ApiResponse.error(ex.getMessage()));
+	}
+
+	@ExceptionHandler(InvalidPatientAccountException.class)
+	public ResponseEntity<ApiResponse<Void>> handleInvalidPatientAccount(
+			InvalidPatientAccountException ex
+	) {
+		return ResponseEntity.status(HttpStatus.FORBIDDEN)
+				.body(ApiResponse.error(ex.getMessage()));
 	}
 }
