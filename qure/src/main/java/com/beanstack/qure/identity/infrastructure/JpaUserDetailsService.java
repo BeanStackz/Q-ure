@@ -32,7 +32,7 @@ public class JpaUserDetailsService implements UserDetailsService {
         .withUsername(user.getEmail())
         .password(user.getPasswordHash())
         .authorities("ROLE_" + user.getRole().name())
-        .disabled(!user.isActive())
+        .disabled(!user.isActive() || !user.isEmailVerified())
         .build();
     }
     

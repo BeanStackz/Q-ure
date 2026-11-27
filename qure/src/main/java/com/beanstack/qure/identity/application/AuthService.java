@@ -1,7 +1,10 @@
 package com.beanstack.qure.identity.application;
 
+import java.net.http.HttpResponse;
+import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -18,6 +21,7 @@ import com.beanstack.qure.identity.api.dto.RegisterRequest;
 import com.beanstack.qure.identity.domain.Role;
 import com.beanstack.qure.identity.domain.User;
 import com.beanstack.qure.identity.infrastructure.UserRepository;
+import com.beanstack.qure.identity.application.EmailVerificationService;
 
 @Service 
 public class AuthService {
@@ -26,23 +30,26 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+	private final EmailVerificationService emailVerificationService;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
             JwtService jwtService,
-            RefreshTokenService refreshTokenService
+            RefreshTokenService refreshTokenService,
+			EmailVerificationService emailVerificationService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
+        this.emailVerificationService = emailVerificationService;
     }
 
     @Transactional
-    public AuthResponse registerPatient(RegisterRequest request) {
+    public ResponseEntity<?> registerPatient(RegisterRequest request) {
 
         if (userRepository.existsByEmailIgnoreCase(request.email())) {
             throw new IllegalArgumentException(
@@ -56,9 +63,11 @@ public class AuthService {
                 Role.PATIENT
         );
 
-        userRepository.save(user);
+        User savedUser = userRepository.save(user);
+		
+		emailVerificationService.sendVerificationEmail(savedUser);
 
-        return createAuthResponse(user);
+        return ResponseEntity.status(201).body(Map.of("message", "Patient registered successfully now verify email"));
     }
 
     public AuthResponse login(LoginRequest request) {

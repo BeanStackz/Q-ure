@@ -19,15 +19,18 @@ public class AdminProvisioningService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EmailVerificationService emailVerificationService;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AdminProvisioningService(
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            EmailVerificationService emailVerificationService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.emailVerificationService = emailVerificationService;
     }
 
     @Transactional
@@ -51,6 +54,7 @@ public class AdminProvisioningService {
         );
 
         doctor = userRepository.saveAndFlush(doctor);
+        emailVerificationService.sendVerificationEmail(doctor);
 
         return new DoctorAccountResponse(
                 doctor.getId(),

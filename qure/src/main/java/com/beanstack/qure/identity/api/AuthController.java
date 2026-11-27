@@ -35,15 +35,15 @@ public class AuthController {
     public ResponseEntity<?> register(
             @Valid @RequestBody RegisterRequest request
     ) {
-        AuthResponse response =
-                authService.registerPatient(request);
+        
+        authService.registerPatient(request);
 
         return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(ApiResponse.success(
-                        "Registration successful",
-                        response
-                ));
+            .status(HttpStatus.CREATED)
+            .body(ApiResponse.success(
+                    "Registration successful. Please verify your email.",
+                    null
+            ));
     }
 
     @PostMapping("/login")
