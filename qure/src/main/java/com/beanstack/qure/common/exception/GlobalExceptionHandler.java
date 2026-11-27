@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.beanstack.qure.common.response.ApiResponse;
 import com.beanstack.qure.patient.exception.InvalidPatientAccountException;
+import com.beanstack.qure.patient.exception.MedicalHistoryRecordNotFoundException;
+import com.beanstack.qure.patient.exception.MedicalProfileNotFoundException;
 import com.beanstack.qure.patient.exception.PatientAccountNotFoundException;
 import com.beanstack.qure.patient.exception.PatientProfileNotFoundException;
 
@@ -130,4 +132,27 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.FORBIDDEN)
 				.body(ApiResponse.error(ex.getMessage()));
 	}
+
+        @ExceptionHandler(MedicalProfileNotFoundException.class)
+        public ResponseEntity<ApiResponse<Void>> handleMedicalProfileNotFound(
+                MedicalProfileNotFoundException ex
+        ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.error(ex.getMessage()));
+        }
+        @ExceptionHandler(MedicalHistoryRecordNotFoundException.class)
+        public ResponseEntity<ApiResponse<Void>> handleMedicalHistoryNotFound(
+                MedicalHistoryRecordNotFoundException ex
+        ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.error(ex.getMessage()));
+        }
+
+        @ExceptionHandler(IllegalArgumentException.class)
+        public ResponseEntity<ApiResponse<Void>> handleIllegalArgument(
+                IllegalArgumentException ex
+        ) {
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.error(ex.getMessage()));
+        }
 }
