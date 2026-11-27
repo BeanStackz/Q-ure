@@ -93,4 +93,17 @@ public class MedicalProfileService {
                 profile.getUpdatedAt()
         );
     }
+
+    @Transactional(readOnly = true)
+	public MedicalProfileResponse getMedicalProfileIfExists(UUID userId) {
+
+		PatientProfile patientProfile = patientProfileRepository
+				.findByUserId(userId)
+				.orElseThrow(PatientProfileNotFoundException::new);
+
+		return medicalProfileRepository
+				.findByPatientProfileId(patientProfile.getId())
+				.map(this::mapToResponse)
+				.orElse(null);
+	}
 }
