@@ -12,6 +12,8 @@ import com.beanstack.qure.appointment.exception.PatientProfileRequiredException;
 import com.beanstack.qure.common.exception.AppointmentReschedulingNotAllowedException;
 import com.beanstack.qure.appointment.exception.AppointmentCancellationNotAllowedException;
 import com.beanstack.qure.appointment.infrastructure.AppointmentRepository;
+import com.beanstack.qure.audit.application.AppointmentAuditService;
+import com.beanstack.qure.audit.domain.AppointmentAuditEventType;
 import com.beanstack.qure.patient.domain.PatientProfile;
 import com.beanstack.qure.patient.infrastructure.PatientProfileRepository;
 import com.beanstack.qure.doctor.application.DoctorBookingLockService;
@@ -28,6 +30,7 @@ public class AppointmentManagementService {
 
     private final AppointmentRepository appointmentRepository;
     private final PatientProfileRepository patientProfileRepository;
+	private final AppointmentAuditService appointmentAuditService;
     private final DoctorBookingLockService doctorBookingLockService;
     private final AppointmentBookingService appointmentBookingService;
     private final ZoneId clinicZoneId;
@@ -36,6 +39,7 @@ public class AppointmentManagementService {
     public AppointmentManagementService(
             AppointmentRepository appointmentRepository,
             PatientProfileRepository patientProfileRepository,
+			AppointmentAuditService appointmentAuditService,
             DoctorBookingLockService doctorBookingLockService,
             AppointmentBookingService appointmentBookingService,
             ZoneId clinicZoneId,
@@ -44,6 +48,7 @@ public class AppointmentManagementService {
     ) {
         this.appointmentRepository = appointmentRepository;
         this.patientProfileRepository = patientProfileRepository;
+		this.appointmentAuditService = appointmentAuditService;
         this.doctorBookingLockService = doctorBookingLockService;
         this.appointmentBookingService = appointmentBookingService;
         this.clinicZoneId = clinicZoneId;
@@ -100,72 +105,87 @@ public class AppointmentManagementService {
         );
     }
 
+
     @Transactional
-    public AppointmentResponse rescheduleAppointment(
-            UUID patientUserId,
-            UUID appointmentId,
-            AppointmentRescheduleRequest request
-    ) {
-        PatientProfile patientProfile = getPatientProfile(patientUserId);
+	public AppointmentResponse rescheduleAppointment(
+			UUID patientUserId,
+			UUID appointmentId,
+			AppointmentRescheduleRequest request
+	) {
+		PatientProfile patientProfile = getPatientProfile(patientUserId);
 
-        Appointment existing = appointmentRepository
-                .findByIdAndPatientProfileId(
-                        appointmentId,
-                        patientProfile.getId()
-                )
-                .orElseThrow(AppointmentNotFoundException::new);
+		Appointment existing = appointmentRepository
+				.findByIdAndPatientProfileId(
+						appointmentId,
+						patientProfile.getId()
+				)
+				.orElseThrow(AppointmentNotFoundException::new);
 
-        // Rescheduling is restricted to the existing doctor.
-        UUID doctorProfileId = existing.getDoctorProfileId();
+		// Rescheduling is restricted to the existing doctor.
+		UUID doctorProfileId = existing.getDoctorProfileId();
 
-        doctorBookingLockService.lockDoctorForBooking(doctorProfileId);
+		doctorBookingLockService.lockDoctorForBooking(doctorProfileId);
 
-        Appointment oldAppointment = appointmentRepository
-                .findByIdAndPatientProfileIdForUpdate(
-                        appointmentId,
-                        patientProfile.getId()
-                )
-                .orElseThrow(AppointmentNotFoundException::new);
+		Appointment oldAppointment = appointmentRepository
+				.findByIdAndPatientProfileIdForUpdate(
+						appointmentId,
+						patientProfile.getId()
+				)
+				.orElseThrow(AppointmentNotFoundException::new);
 
-        validateScheduledAppointment(oldAppointment, true);
-        validateCancellationCutoff(oldAppointment);
+		validateScheduledAppointment(oldAppointment, true);
+		validateCancellationCutoff(oldAppointment);
 
-        OffsetDateTime now = OffsetDateTime.now(clinicZoneId);
+		// Capture status before changing it.
+		AppointmentStatus previousStatus = oldAppointment.getStatus();
 
-        // Mark the old appointment cancelled before inserting the replacement.
-        oldAppointment.markAsRescheduled(
-                null,
-                patientUserId,
-                now
-        );
+		OffsetDateTime now = OffsetDateTime.now(clinicZoneId);
 
-        appointmentRepository.saveAndFlush(oldAppointment);
+		// Mark the old appointment cancelled before inserting the replacement.
+		oldAppointment.markAsRescheduled(
+				null,
+				patientUserId,
+				now
+		);
 
-        // Reuse the existing booking flow so availability, patient eligibility,
-        // doctor approval, slot validation and overlap protection are preserved.
-        AppointmentBookingRequest bookingRequest =
-                new AppointmentBookingRequest(
-                        doctorProfileId,
-                        request.newStartAt(),
-                        oldAppointment.getReasonForVisit(),
-                        oldAppointment.getPatientNotes()
-                );
+		appointmentRepository.saveAndFlush(oldAppointment);
 
-        AppointmentResponse newAppointment =
-                appointmentBookingService.bookAppointment(
-                        patientUserId,
-                        bookingRequest
-                );
+		// Reuse the existing booking flow.
+		AppointmentBookingRequest bookingRequest =
+				new AppointmentBookingRequest(
+						doctorProfileId,
+						request.newStartAt(),
+						oldAppointment.getReasonForVisit(),
+						oldAppointment.getPatientNotes()
+				);
 
-        // Link the original appointment to its replacement.
-        oldAppointment.setRescheduledToAppointmentId(
-                newAppointment.id()
-        );
+		AppointmentResponse newAppointment =
+				appointmentBookingService.bookAppointment(
+						patientUserId,
+						bookingRequest
+				);
 
-        appointmentRepository.saveAndFlush(oldAppointment);
+		// Link the original appointment to its replacement.
+		oldAppointment.setRescheduledToAppointmentId(
+				newAppointment.id()
+		);
 
-        return newAppointment;
-    }
+		appointmentRepository.saveAndFlush(oldAppointment);
+
+		// Record the rescheduling event.
+		appointmentAuditService.recordEvent(
+				oldAppointment.getId(),
+				patientUserId,
+				AppointmentAuditEventType.RESCHEDULED,
+				previousStatus,
+				AppointmentStatus.CANCELLED,
+				"Appointment rescheduled",
+				newAppointment.id(),
+				OffsetDateTime.now(clinicZoneId)
+		);
+
+		return newAppointment;
+	}
 
     private PatientProfile getPatientProfile(UUID patientUserId) {
         return patientProfileRepository.findByUserId(patientUserId)

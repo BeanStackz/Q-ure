@@ -6,7 +6,8 @@ import com.beanstack.qure.appointment.exception.*;
 import com.beanstack.qure.appointment.domain.Appointment;
 import com.beanstack.qure.appointment.domain.AppointmentStatus;
 import com.beanstack.qure.appointment.infrastructure.AppointmentRepository;
-
+import com.beanstack.qure.audit.application.AppointmentAuditService;
+import com.beanstack.qure.audit.domain.AppointmentAuditEventType;
 import com.beanstack.qure.doctor.api.dto.DoctorAvailableSlotResponse;
 import com.beanstack.qure.doctor.application.DoctorAvailabilityService;
 import com.beanstack.qure.doctor.application.DoctorBookingLockService;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
@@ -41,11 +43,13 @@ public class AppointmentBookingService {
     private final PatientProfileRepository patientProfileRepository;
     private final DoctorBookingLockService doctorBookingLockService;
     private final DoctorAvailabilityService doctorAvailabilityService;
+    private final AppointmentAuditService appointmentAuditService;
     private final ZoneId clinicZoneId;
 
     public AppointmentBookingService(
             AppointmentRepository appointmentRepository,
             UserRepository userRepository,
+            AppointmentAuditService appointmentAuditService,
             PatientProfileRepository patientProfileRepository,
             DoctorBookingLockService doctorBookingLockService,
             DoctorAvailabilityService doctorAvailabilityService,
@@ -53,6 +57,7 @@ public class AppointmentBookingService {
     ) {
         this.appointmentRepository = appointmentRepository;
         this.userRepository = userRepository;
+        this.appointmentAuditService = appointmentAuditService;
         this.patientProfileRepository = patientProfileRepository;
         this.doctorBookingLockService = doctorBookingLockService;
         this.doctorAvailabilityService = doctorAvailabilityService;
@@ -147,6 +152,17 @@ public class AppointmentBookingService {
 
         Appointment savedAppointment =
                 appointmentRepository.saveAndFlush(appointment);
+
+        appointmentAuditService.recordEvent(
+                savedAppointment.getId(),
+                patientUserId,
+                AppointmentAuditEventType.BOOKED,
+                null,
+                AppointmentStatus.SCHEDULED,
+                null,
+                null,
+                OffsetDateTime.now(clinicZoneId)
+        );
 
         return toResponse(savedAppointment);
     }

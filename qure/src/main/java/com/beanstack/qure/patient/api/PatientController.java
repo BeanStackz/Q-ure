@@ -8,8 +8,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import com.beanstack.qure.audit.api.dto.AppointmentAuditPageResponse;
+import com.beanstack.qure.audit.application.AppointmentAuditQueryService;
 import com.beanstack.qure.common.response.ApiResponse;
-
 import com.beanstack.qure.patient.api.dto.PatientProfileRequest;
 import com.beanstack.qure.patient.api.dto.PatientProfileResponse;
 import com.beanstack.qure.patient.application.PatientProfileService;
@@ -22,11 +23,14 @@ import jakarta.validation.Valid;
 public class PatientController {
 
     private final PatientProfileService patientProfileService;
+	private final AppointmentAuditQueryService appointmentAuditQueryService;
 
     public PatientController(
-            PatientProfileService patientProfileService
+            PatientProfileService patientProfileService,
+			AppointmentAuditQueryService appointmentAuditQueryService
     ) {
         this.patientProfileService = patientProfileService;
+		this.appointmentAuditQueryService = appointmentAuditQueryService;
     }
 
     @PutMapping("/me")
@@ -70,4 +74,25 @@ public class PatientController {
                 )
         );
     }
+
+    @GetMapping("/me/appointments/{appointmentId}/audit")
+	public ResponseEntity<ApiResponse<AppointmentAuditPageResponse>>
+	getAppointmentAuditHistory(
+			@PathVariable UUID appointmentId,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size,
+			@AuthenticationPrincipal Jwt jwt
+	) {
+		AppointmentAuditPageResponse response =
+				appointmentAuditQueryService.getPatientAppointmentHistory(
+						UUID.fromString(jwt.getSubject()),
+						appointmentId,
+						page,
+						size
+				);
+
+		return ResponseEntity.ok(
+				ApiResponse.success( "Appointment audit history retrieved successfully",response)
+		);
+	}
 }

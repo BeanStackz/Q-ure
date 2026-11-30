@@ -95,5 +95,39 @@ public interface AppointmentRepository
 			@Param("patientProfileId") UUID patientProfileId
 	);
 
+        Page<Appointment> findAllByDoctorProfileIdOrderByStartAtAsc(
+            UUID doctorProfileId,
+            Pageable pageable
+    );
+
+    // Appointments for a specific doctor on a particular date.
+    List<Appointment> findAllByDoctorProfileIdAndStartAtGreaterThanEqualAndStartAtLessThanOrderByStartAtAsc(
+            UUID doctorProfileId,
+            OffsetDateTime startAt,
+            OffsetDateTime endAt
+    );
+
+    // Upcoming appointments with selected statuses.
+    Page<Appointment> findAllByDoctorProfileIdAndStatusInAndStartAtGreaterThanEqualOrderByStartAtAsc(
+            UUID doctorProfileId,
+            List<AppointmentStatus> statuses,
+            OffsetDateTime startAt,
+            Pageable pageable
+    );
+
+
+    // Lock appointment row before changing its lifecycle status.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT a
+        FROM Appointment a
+        WHERE a.id = :appointmentId
+          AND a.doctorProfileId = :doctorProfileId
+        """)
+    Optional<Appointment> findByIdAndDoctorProfileIdForUpdate(
+            @Param("appointmentId") UUID appointmentId,
+            @Param("doctorProfileId") UUID doctorProfileId
+    );
+
    
 }
