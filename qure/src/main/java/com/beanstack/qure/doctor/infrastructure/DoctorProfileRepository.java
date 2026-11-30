@@ -7,12 +7,15 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.beanstack.qure.doctor.domain.DoctorProfile;
 import com.beanstack.qure.doctor.domain.DoctorProfileStatus;
 import com.beanstack.qure.identity.domain.Role;
+
+import jakarta.persistence.LockModeType;
 
 public interface DoctorProfileRepository
         extends JpaRepository<DoctorProfile, UUID> {
@@ -89,4 +92,12 @@ public interface DoctorProfileRepository
 			@Param("search") String search,
 			Pageable pageable
 	);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+		SELECT dp
+		FROM DoctorProfile dp
+		WHERE dp.userId = :userId
+	""")
+	Optional<DoctorProfile> findByUserIdForUpdate(@Param("userId") UUID userId);
 }

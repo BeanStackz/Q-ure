@@ -15,6 +15,10 @@ import com.beanstack.qure.patient.exception.MedicalHistoryRecordNotFoundExceptio
 import com.beanstack.qure.patient.exception.MedicalProfileNotFoundException;
 import com.beanstack.qure.patient.exception.PatientAccountNotFoundException;
 import com.beanstack.qure.patient.exception.PatientProfileNotFoundException;
+import com.beanstack.qure.scheduling.exception.DoctorScheduleAccessDeniedException;
+import com.beanstack.qure.scheduling.exception.DoctorScheduleConflictException;
+import com.beanstack.qure.scheduling.exception.DoctorScheduleNotFoundException;
+import com.beanstack.qure.scheduling.exception.InvalidDoctorScheduleException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -155,4 +159,35 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest()
                 .body(ApiResponse.error(ex.getMessage()));
         }
+        @ExceptionHandler(DoctorScheduleNotFoundException.class)
+		public ResponseEntity<ApiResponse<Void>> handleDoctorScheduleNotFound(
+				DoctorScheduleNotFoundException exception
+		) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND)
+					.body(ApiResponse.error(exception.getMessage()));
+		}
+
+		@ExceptionHandler(DoctorScheduleAccessDeniedException.class)
+		public ResponseEntity<ApiResponse<Void>> handleDoctorScheduleAccessDenied(
+				DoctorScheduleAccessDeniedException exception
+		) {
+			return ResponseEntity.status(HttpStatus.FORBIDDEN)
+					.body(ApiResponse.error(exception.getMessage()));
+		}
+
+		@ExceptionHandler(DoctorScheduleConflictException.class)
+		public ResponseEntity<ApiResponse<Void>> handleDoctorScheduleConflict(
+				DoctorScheduleConflictException exception
+		) {
+			return ResponseEntity.status(HttpStatus.CONFLICT)
+					.body(ApiResponse.error(exception.getMessage()));
+		}
+
+		@ExceptionHandler(InvalidDoctorScheduleException.class)
+		public ResponseEntity<ApiResponse<Void>> handleInvalidDoctorSchedule(
+				InvalidDoctorScheduleException exception
+		) {
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+					.body(ApiResponse.error(exception.getMessage()));
+		}
 }
