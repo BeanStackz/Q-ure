@@ -3,12 +3,18 @@ package com.beanstack.qure.common.exception;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.beanstack.qure.appointment.exception.AppointmentBookingConflictException;
+import com.beanstack.qure.appointment.exception.AppointmentNotFoundException;
+import com.beanstack.qure.appointment.exception.AppointmentSlotUnavailableException;
+import com.beanstack.qure.appointment.exception.PatientBookingNotAllowedException;
+import com.beanstack.qure.appointment.exception.PatientProfileRequiredException;
 import com.beanstack.qure.common.response.ApiResponse;
 import com.beanstack.qure.doctor.exception.InvalidAvailabilityDateException;
 import com.beanstack.qure.patient.exception.InvalidPatientAccountException;
@@ -225,5 +231,77 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(
                 ApiResponse.error(exception.getMessage())
         );
+        }
+        @ExceptionHandler(AppointmentSlotUnavailableException.class)
+        public ResponseEntity<ApiResponse<Void>> handleAppointmentSlotUnavailable(
+                AppointmentSlotUnavailableException exception
+        ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                ApiResponse.error(exception.getMessage())
+        );
+        }
+
+        @ExceptionHandler(AppointmentBookingConflictException.class)
+        public ResponseEntity<ApiResponse<Void>> handleAppointmentBookingConflict(
+                AppointmentBookingConflictException exception
+        ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                ApiResponse.error(exception.getMessage())
+        );
+        }
+
+        @ExceptionHandler(PatientBookingNotAllowedException.class)
+        public ResponseEntity<ApiResponse<Void>> handlePatientBookingNotAllowed(
+                PatientBookingNotAllowedException exception
+        ) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                ApiResponse.error(exception.getMessage())
+        );
+        }
+
+        @ExceptionHandler(PatientProfileRequiredException.class)
+        public ResponseEntity<ApiResponse<Void>> handlePatientProfileRequired(
+                PatientProfileRequiredException exception
+        ) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                ApiResponse.error(exception.getMessage())
+        );
+        }
+
+        @ExceptionHandler(DataIntegrityViolationException.class)
+        public ResponseEntity<ApiResponse<Void>> handleAppointmentDataConflict(
+                DataIntegrityViolationException exception
+        ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                ApiResponse.error(
+                        "The appointment conflicts with an existing booking"
+                )
+        );
+        }
+        @ExceptionHandler(AppointmentNotFoundException.class)
+        public ResponseEntity<ApiResponse<Void>> handleAppointmentNotFound(
+                AppointmentNotFoundException exception
+        ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                ApiResponse.error(exception.getMessage())
+        );
+        }
+
+        @ExceptionHandler(AppointmentCancellationNotAllowedException.class)
+        public ResponseEntity<ApiResponse<Void>> handleCancellationNotAllowed(
+                AppointmentCancellationNotAllowedException ex
+        ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error(ex.getMessage()));
+        }
+
+        @ExceptionHandler(AppointmentReschedulingNotAllowedException.class)
+        public ResponseEntity<ApiResponse<Void>> handleReschedulingNotAllowed(
+                AppointmentReschedulingNotAllowedException ex
+        ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error(ex.getMessage()));
         }
 }
