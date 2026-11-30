@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.beanstack.qure.common.response.ApiResponse;
+import com.beanstack.qure.doctor.exception.InvalidAvailabilityDateException;
 import com.beanstack.qure.patient.exception.InvalidPatientAccountException;
 import com.beanstack.qure.patient.exception.MedicalHistoryRecordNotFoundException;
 import com.beanstack.qure.patient.exception.MedicalProfileNotFoundException;
@@ -19,6 +20,9 @@ import com.beanstack.qure.scheduling.exception.DoctorScheduleAccessDeniedExcepti
 import com.beanstack.qure.scheduling.exception.DoctorScheduleConflictException;
 import com.beanstack.qure.scheduling.exception.DoctorScheduleNotFoundException;
 import com.beanstack.qure.scheduling.exception.InvalidDoctorScheduleException;
+import com.beanstack.qure.scheduling.exception.InvalidScheduleExceptionRequestException;
+import com.beanstack.qure.scheduling.exception.ScheduleExceptionConflictException;
+import com.beanstack.qure.scheduling.exception.ScheduleExceptionNotFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -190,4 +194,36 @@ public class GlobalExceptionHandler {
 			return ResponseEntity.status(HttpStatus.BAD_REQUEST)
 					.body(ApiResponse.error(exception.getMessage()));
 		}
+        @ExceptionHandler(ScheduleExceptionNotFoundException.class)
+        public ResponseEntity<ApiResponse<Void>> handleScheduleExceptionNotFound(
+                ScheduleExceptionNotFoundException exception
+        ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.error(exception.getMessage()));
+        }
+
+        @ExceptionHandler(ScheduleExceptionConflictException.class)
+        public ResponseEntity<ApiResponse<Void>> handleScheduleExceptionConflict(
+                ScheduleExceptionConflictException exception
+        ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error(exception.getMessage()));
+        }
+
+        @ExceptionHandler(InvalidScheduleExceptionRequestException.class)
+        public ResponseEntity<ApiResponse<Void>> handleInvalidScheduleException(
+                InvalidScheduleExceptionRequestException exception
+        ) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.error(exception.getMessage()));
+        }
+
+        @ExceptionHandler(InvalidAvailabilityDateException.class)
+        public ResponseEntity<ApiResponse<Void>> handleInvalidAvailabilityDate(
+                InvalidAvailabilityDateException exception
+        ) {
+        return ResponseEntity.badRequest().body(
+                ApiResponse.error(exception.getMessage())
+        );
+        }
 }

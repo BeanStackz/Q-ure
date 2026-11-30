@@ -100,4 +100,14 @@ public interface DoctorProfileRepository
 		WHERE dp.userId = :userId
 	""")
 	Optional<DoctorProfile> findByUserIdForUpdate(@Param("userId") UUID userId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+		SELECT dp
+		FROM DoctorProfile dp
+		WHERE dp.id = :doctorProfileId
+	""")
+	Optional<DoctorProfile> findByIdForUpdate(
+			@Param("doctorProfileId") UUID doctorProfileId
+	);
 }
