@@ -1,5 +1,10 @@
 package com.beanstack.qure.identity.api;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,6 +25,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1/auth")
+@Tag(name = "Authentication", description = "Email verification and password recovery.")
 public class IdentityEmailController {
 
     private final EmailVerificationService verificationService;
@@ -37,6 +43,17 @@ public class IdentityEmailController {
     }
 
     @PostMapping("/verify-email")
+    @Operation(
+            summary = "Verify email address",
+            description = "Verifies a patient's email using the token delivered by email.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = VerifyEmailRequest.class),
+                            examples = @ExampleObject(value = "{\"token\":\"<email-verification-token>\"}")
+                    )
+            )
+    )
     public ResponseEntity<?> verifyEmail(
             @Valid @RequestBody VerifyEmailRequest request
     ) {
@@ -51,6 +68,17 @@ public class IdentityEmailController {
     }
 
     @PostMapping("/resend-verification")
+    @Operation(
+            summary = "Resend verification email",
+            description = "Requests another verification email for the supplied account address.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ResendVerificationRequest.class),
+                            examples = @ExampleObject(value = "{\"email\":\"patient.demo@example.com\"}")
+                    )
+            )
+    )
     public ResponseEntity<?> resendVerification(
             @Valid @RequestBody ResendVerificationRequest request
     ) {
@@ -67,6 +95,17 @@ public class IdentityEmailController {
     }
 
     @PostMapping("/forgot-password")
+    @Operation(
+            summary = "Request password reset",
+            description = "Requests password-reset instructions for the supplied account address.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ForgotPasswordRequest.class),
+                            examples = @ExampleObject(value = "{\"email\":\"patient.demo@example.com\"}")
+                    )
+            )
+    )
     public ResponseEntity<?> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request
     ) {
@@ -81,6 +120,17 @@ public class IdentityEmailController {
     }
 
     @PostMapping("/reset-password")
+    @Operation(
+            summary = "Reset password",
+            description = "Sets a new password using a valid password-reset token. The password must be 12–72 characters.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ResetPasswordRequest.class),
+                            examples = @ExampleObject(value = "{\"token\":\"<password-reset-token>\",\"newPassword\":\"NewPassw0rd!2026\"}")
+                    )
+            )
+    )
     public ResponseEntity<?> resetPassword(
             @Valid @RequestBody ResetPasswordRequest request
     ) {

@@ -2,6 +2,11 @@ package com.beanstack.qure.identity.api;
 
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,6 +28,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1/auth")
+@Tag(name = "Authentication", description = "Patient registration, sign-in, and session management.")
 public class AuthController {
 
     private final AuthService authService;
@@ -32,6 +38,18 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @Operation(
+            summary = "Register a patient",
+            description = "Creates a patient account. The patient must verify the registered email before signing in.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    description = "Email and password for the new patient account.",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = RegisterRequest.class),
+                            examples = @ExampleObject(value = "{\"email\":\"patient.demo@example.com\",\"password\":\"DemoPassw0rd!\"}")
+                    )
+            )
+    )
     public ResponseEntity<?> register(
             @Valid @RequestBody RegisterRequest request
     ) {
@@ -47,6 +65,18 @@ public class AuthController {
     }
 
     @PostMapping("/login")
+    @Operation(
+            summary = "Sign in",
+            description = "Authenticates a registered account and returns access and refresh tokens.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    description = "Account credentials.",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = LoginRequest.class),
+                            examples = @ExampleObject(value = "{\"email\":\"patient.demo@example.com\",\"password\":\"DemoPassw0rd!\"}")
+                    )
+            )
+    )
     public ResponseEntity<?> login(
             @Valid @RequestBody LoginRequest request
     ) {
@@ -62,6 +92,17 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
+    @Operation(
+            summary = "Refresh access token",
+            description = "Issues a new access token using a valid refresh token.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = RefreshRequest.class),
+                            examples = @ExampleObject(value = "{\"refreshToken\":\"<refresh-token>\"}")
+                    )
+            )
+    )
     public ResponseEntity<?> refresh(
             @Valid @RequestBody RefreshRequest request
     ) {
@@ -77,6 +118,17 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
+    @Operation(
+            summary = "Log out",
+            description = "Revokes the supplied refresh token.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = RefreshRequest.class),
+                            examples = @ExampleObject(value = "{\"refreshToken\":\"<refresh-token>\"}")
+                    )
+            )
+    )
     public ResponseEntity<?> logout(
             @Valid @RequestBody RefreshRequest request
     ) {
@@ -91,6 +143,10 @@ public class AuthController {
     }
 
     @PostMapping("/logout-all")
+    @Operation(
+            summary = "Log out all sessions",
+            description = "Revokes every refresh-token session belonging to the authenticated user."
+    )
     public ResponseEntity<?> logoutAll(
             @AuthenticationPrincipal Jwt jwt
     ) {
@@ -107,6 +163,17 @@ public class AuthController {
     }
 
     @PostMapping("/change-password")
+    @Operation(
+            summary = "Change password",
+            description = "Changes the authenticated user's password. The new password must be 12–72 characters.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ChangePasswordRequest.class),
+                            examples = @ExampleObject(value = "{\"currentPassword\":\"CurrentPassw0rd!\",\"newPassword\":\"NewPassw0rd!2026\"}")
+                    )
+            )
+    )
 	public ResponseEntity<?> changePassword(
 			@AuthenticationPrincipal Jwt jwt,
 			@Valid @RequestBody ChangePasswordRequest request
