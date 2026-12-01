@@ -27,6 +27,16 @@ public interface DoctorQueueEntryRepository
     @Query("""
         SELECT e
         FROM DoctorQueueEntry e
+        WHERE e.appointmentId = :appointmentId
+    """)
+    Optional<DoctorQueueEntry> findByAppointmentIdForUpdate(
+            @Param("appointmentId") UUID appointmentId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT e
+        FROM DoctorQueueEntry e
         WHERE e.id = :entryId
     """)
     Optional<DoctorQueueEntry> findByIdForUpdate(

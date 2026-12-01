@@ -1,6 +1,5 @@
 package com.beanstack.qure.identity.application;
 
-import java.net.http.HttpResponse;
 import java.util.Map;
 import java.util.UUID;
 
@@ -21,7 +20,6 @@ import com.beanstack.qure.identity.api.dto.RegisterRequest;
 import com.beanstack.qure.identity.domain.Role;
 import com.beanstack.qure.identity.domain.User;
 import com.beanstack.qure.identity.infrastructure.UserRepository;
-import com.beanstack.qure.identity.application.EmailVerificationService;
 
 @Service 
 public class AuthService {

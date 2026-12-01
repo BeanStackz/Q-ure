@@ -86,4 +86,34 @@ public class QueueEntryService {
 
         return queueEntryRepository.saveAndFlush(entry);
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void startConsultationForAppointment(
+            UUID appointmentId,
+            OffsetDateTime now
+    ) {
+        DoctorQueueEntry entry = queueEntryRepository
+                .findByAppointmentIdForUpdate(appointmentId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Queue entry not found for checked-in appointment"
+                ));
+
+        entry.startConsultation(now);
+        queueEntryRepository.saveAndFlush(entry);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void completeConsultationForAppointment(
+            UUID appointmentId,
+            OffsetDateTime now
+    ) {
+        DoctorQueueEntry entry = queueEntryRepository
+                .findByAppointmentIdForUpdate(appointmentId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Queue entry not found for appointment in consultation"
+                ));
+
+        entry.complete(now);
+        queueEntryRepository.saveAndFlush(entry);
+    }
 }

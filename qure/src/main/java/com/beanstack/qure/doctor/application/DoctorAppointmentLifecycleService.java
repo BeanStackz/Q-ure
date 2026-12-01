@@ -108,6 +108,10 @@ public class DoctorAppointmentLifecycleService {
         }
 
         appointmentRepository.saveAndFlush(appointment);
+        queueEntryService.startConsultationForAppointment(
+                appointment.getId(),
+                OffsetDateTime.now(clinicZoneId)
+        );
 
         appointmentAuditService.recordEvent(
                 appointment.getId(),
@@ -134,6 +138,10 @@ public class DoctorAppointmentLifecycleService {
         }
 
         appointmentRepository.saveAndFlush(appointment);
+        queueEntryService.completeConsultationForAppointment(
+                appointment.getId(),
+                OffsetDateTime.now(clinicZoneId)
+        );
 
         appointmentAuditService.recordEvent(
                 appointment.getId(),

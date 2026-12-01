@@ -86,6 +86,7 @@ public class AppointmentManagementService {
         validateScheduledAppointment(appointment, true);
         validateCancellationCutoff(appointment);
 
+        AppointmentStatus previousStatus = appointment.getStatus();
         OffsetDateTime now = OffsetDateTime.now(clinicZoneId);
         String normalizedReason = normalizeReason(reason);
 
@@ -96,6 +97,16 @@ public class AppointmentManagementService {
         );
 
         Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        appointmentAuditService.recordEvent(
+                saved.getId(),
+                patientUserId,
+                AppointmentAuditEventType.CANCELLED,
+                previousStatus,
+                saved.getStatus(),
+                normalizedReason,
+                null,
+                now
+        );
 
         return new AppointmentCancellationResponse(
                 saved.getId(),

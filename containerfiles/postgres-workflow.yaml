@@ -1,0 +1,23 @@
+services:
+  workflow-postgres:
+    image: postgres:18
+    container_name: qure-workflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: patient_booking_workflow_test
+      POSTGRES_USER: workflow_test_user
+      POSTGRES_PASSWORD: ${WORKFLOW_TEST_DB_PASSWORD:?Set WORKFLOW_TEST_DB_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - qure_workflow_test_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U workflow_test_user -d patient_booking_workflow_test
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  qure_workflow_test_data:
