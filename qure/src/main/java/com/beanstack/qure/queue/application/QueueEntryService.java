@@ -3,7 +3,6 @@ package com.beanstack.qure.queue.application;
 import com.beanstack.qure.appointment.domain.Appointment;
 import com.beanstack.qure.queue.domain.DoctorDailyQueue;
 import com.beanstack.qure.queue.domain.DoctorQueueEntry;
-import com.beanstack.qure.queue.domain.QueueEntryStatus;
 import com.beanstack.qure.queue.infrastructure.DoctorDailyQueueRepository;
 import com.beanstack.qure.queue.infrastructure.DoctorQueueEntryRepository;
 

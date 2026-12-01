@@ -3,6 +3,8 @@ package com.beanstack.qure.common.exception;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +12,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.beanstack.qure.appointment.exception.AppointmentBookingConflictException;
 import com.beanstack.qure.appointment.exception.AppointmentNotFoundException;
@@ -33,6 +36,9 @@ import com.beanstack.qure.scheduling.exception.ScheduleExceptionNotFoundExceptio
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<?> handleValidationException(
@@ -68,10 +74,20 @@ public class GlobalExceptionHandler {
                         .body(ApiResponse.error("Access denied"));
     }
 
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiResponse<Void>> handleResponseStatusException(
+            ResponseStatusException exception
+    ) {
+        return ResponseEntity
+                .status(exception.getStatusCode())
+                .body(ApiResponse.error(exception.getReason()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<?> handleGenericException(
             Exception exception
     ) {
+        logger.error("Unhandled exception while processing request", exception);
 
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)

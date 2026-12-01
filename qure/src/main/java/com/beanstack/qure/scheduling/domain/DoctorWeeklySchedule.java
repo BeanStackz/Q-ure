@@ -6,6 +6,8 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "doctor_weekly_schedules")
@@ -27,6 +29,7 @@ public class DoctorWeeklySchedule {
     @Column(name = "end_time", nullable = false)
     private LocalTime endTime;
 
+    @JdbcTypeCode(SqlTypes.SMALLINT)
     @Column(name = "slot_duration_minutes", nullable = false)
     private Integer slotDurationMinutes;
 

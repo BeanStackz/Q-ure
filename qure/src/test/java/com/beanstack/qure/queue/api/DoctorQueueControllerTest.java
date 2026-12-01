@@ -1,0 +1,36 @@
+package com.beanstack.qure.queue.api;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.jwt.Jwt;
+
+import com.beanstack.qure.queue.application.DoctorQueueQueryService;
+
+class DoctorQueueControllerTest {
+
+    @Test
+    void queueByDateUsesAuthenticatedJwtSubjectAsDoctorUserId() {
+        DoctorQueueQueryService queueQueryService =
+                mock(DoctorQueueQueryService.class);
+        DoctorQueueController controller =
+                new DoctorQueueController(queueQueryService);
+        UUID userId = UUID.randomUUID();
+        LocalDate date = LocalDate.of(2026, 12, 1);
+        Jwt jwt = Jwt.withTokenValue("test-token")
+                .header("alg", "none")
+                .subject(userId.toString())
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(60))
+                .build();
+
+        controller.getQueueByDate(date, jwt);
+
+        verify(queueQueryService).getQueueByDate(userId, date);
+    }
+}
