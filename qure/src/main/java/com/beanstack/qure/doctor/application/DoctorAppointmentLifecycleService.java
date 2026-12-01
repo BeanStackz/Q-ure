@@ -19,7 +19,7 @@ import com.beanstack.qure.doctor.infrastructure.DoctorProfileRepository;
 import com.beanstack.qure.identity.domain.Role;
 import com.beanstack.qure.identity.domain.User;
 import com.beanstack.qure.identity.infrastructure.UserRepository;
-
+import com.beanstack.qure.queue.application.QueueEntryService;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -39,6 +39,7 @@ public class DoctorAppointmentLifecycleService {
     private final ZoneId clinicZoneId;
     private final long noShowGraceMinutes;
     private final AppointmentAuditService appointmentAuditService;
+    private final QueueEntryService queueEntryService;
 
     public DoctorAppointmentLifecycleService(
             AppointmentRepository appointmentRepository,
@@ -48,6 +49,7 @@ public class DoctorAppointmentLifecycleService {
             ZoneId clinicZoneId,
             @Value("${app.appointment.no-show-grace-minutes:15}")
             long noShowGraceMinutes,
+            QueueEntryService queueEntryService,
             AppointmentAuditService appointmentAuditService
     ) {
         this.appointmentRepository = appointmentRepository;
@@ -57,10 +59,13 @@ public class DoctorAppointmentLifecycleService {
         this.clinicZoneId = clinicZoneId;
         this.noShowGraceMinutes = noShowGraceMinutes;
         this.appointmentAuditService = appointmentAuditService;
+        this.queueEntryService = queueEntryService;
     }
 
     @Transactional
     public void checkIn(UUID doctorUserId, UUID appointmentId) {
+
+        OffsetDateTime now = OffsetDateTime.now(clinicZoneId);
 
         Appointment appointment =
                 getLockedAppointment(doctorUserId, appointmentId);
@@ -72,6 +77,11 @@ public class DoctorAppointmentLifecycleService {
         }
 
         appointmentRepository.saveAndFlush(appointment);
+
+        queueEntryService.createEntryForCheckIn(
+                appointment,
+                now
+        );
 
         appointmentAuditService.recordEvent(
                 appointment.getId(),
