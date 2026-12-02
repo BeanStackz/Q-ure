@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.beanstack.qure.common.response.ApiResponse;
+import com.beanstack.qure.doctor.exception.DoctorProfileNotFoundException;
 
 class GlobalExceptionHandlerTest {
 
@@ -30,5 +31,18 @@ class GlobalExceptionHandlerTest {
                 "No queue found for the requested date",
                 response.getBody().message()
         );
+    }
+
+    @Test
+    void doctorProfileNotFoundReturnsNotFoundWithMessage() {
+        DoctorProfileNotFoundException exception =
+                new DoctorProfileNotFoundException();
+
+        ResponseEntity<ApiResponse<Void>> response =
+                handler.handleDoctorProfileNotFound(exception);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertFalse(response.getBody().success());
+        assertEquals("Doctor profile not found", response.getBody().message());
     }
 }

@@ -63,8 +63,28 @@ public interface DoctorQueueEntryRepository
             QueueEntryStatus status
     );
 
-    long countByDailyQueueIdAndStatus(
-            UUID dailyQueueId,
-            QueueEntryStatus status
-    );
+  
+	@Query("""
+		SELECT COUNT(e) FROM DoctorQueueEntry e
+		WHERE e.dailyQueueId = :dailyQueueId
+		AND e.status = :status
+		""")
+	long countByDailyQueueIdAndStatus(
+			@Param("dailyQueueId") UUID dailyQueueId,
+			@Param("status") QueueEntryStatus status
+	);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+		SELECT e FROM DoctorQueueEntry e
+		WHERE e.dailyQueueId = :dailyQueueId
+		AND e.status = :status
+		ORDER BY e.queueNumber ASC
+		""")
+	List<DoctorQueueEntry> findWaitingEntriesForUpdate(
+			@Param("dailyQueueId") UUID dailyQueueId,
+			@Param("status") QueueEntryStatus status
+	);
+        
+
 }

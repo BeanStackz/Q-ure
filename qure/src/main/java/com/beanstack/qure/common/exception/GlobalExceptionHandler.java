@@ -21,6 +21,7 @@ import com.beanstack.qure.appointment.exception.PatientBookingNotAllowedExceptio
 import com.beanstack.qure.appointment.exception.PatientProfileRequiredException;
 import com.beanstack.qure.common.response.ApiResponse;
 import com.beanstack.qure.doctor.exception.InvalidAvailabilityDateException;
+import com.beanstack.qure.doctor.exception.DoctorProfileNotFoundException;
 import com.beanstack.qure.patient.exception.InvalidPatientAccountException;
 import com.beanstack.qure.patient.exception.MedicalHistoryRecordNotFoundException;
 import com.beanstack.qure.patient.exception.MedicalProfileNotFoundException;
@@ -258,6 +259,16 @@ public class GlobalExceptionHandler {
                 ApiResponse.error(exception.getMessage())
         );
         }
+
+        @ExceptionHandler(DoctorProfileNotFoundException.class)
+        public ResponseEntity<ApiResponse<Void>> handleDoctorProfileNotFound(
+                DoctorProfileNotFoundException exception
+        ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                ApiResponse.error(exception.getMessage())
+        );
+        }
+
         @ExceptionHandler(AppointmentSlotUnavailableException.class)
         public ResponseEntity<ApiResponse<Void>> handleAppointmentSlotUnavailable(
                 AppointmentSlotUnavailableException exception

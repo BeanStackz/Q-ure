@@ -79,4 +79,5 @@ public interface DoctorDailyQueueRepository
             UUID queueId,
             UUID doctorProfileId
     );
+    
 }

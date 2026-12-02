@@ -1,9 +1,12 @@
 package com.beanstack.qure.queue.api;
 
 import com.beanstack.qure.common.response.ApiResponse;
+import com.beanstack.qure.config.SecurityUser;
 import com.beanstack.qure.queue.api.dto.DoctorDailyQueueResponse;
 import com.beanstack.qure.queue.api.dto.DoctorQueueEntryResponse;
 import com.beanstack.qure.queue.api.dto.DoctorQueueStatisticsResponse;
+import com.beanstack.qure.queue.application.DoctorQueueCommandService;
+import com.beanstack.qure.queue.application.DoctorQueueManagementService;
 import com.beanstack.qure.queue.application.DoctorQueueQueryService;
 
 import org.springframework.http.ResponseEntity;
@@ -22,11 +25,17 @@ import java.util.UUID;
 public class DoctorQueueController {
 
     private final DoctorQueueQueryService queueQueryService;
+    private final DoctorQueueCommandService doctorQueueCommandService;
+    private final DoctorQueueManagementService queueManagementService;
 
     public DoctorQueueController(
-            DoctorQueueQueryService queueQueryService
+            DoctorQueueQueryService queueQueryService,
+            DoctorQueueCommandService doctorQueueCommandService,
+            DoctorQueueManagementService queueManagementService
     ) {
         this.queueQueryService = queueQueryService;
+        this.doctorQueueCommandService = doctorQueueCommandService;
+        this.queueManagementService = queueManagementService;
     }
 
     // Get today's complete queue.
@@ -129,7 +138,55 @@ public class DoctorQueueController {
         );
     }
 
+    @PatchMapping("/close")
+	public ResponseEntity<ApiResponse<Void>> closeQueue(
+			@AuthenticationPrincipal SecurityUser securityUser
+	) {
+		queueManagementService.closeQueue(securityUser.getId());
+
+		return ResponseEntity.ok(
+				ApiResponse.success("Queue closed successfully", null)
+		);
+	}
+
+	@PatchMapping("/reopen")
+	public ResponseEntity<ApiResponse<Void>> reopenQueue(
+			@AuthenticationPrincipal SecurityUser securityUser
+	) {
+		queueManagementService.reopenQueue(securityUser.getId());
+
+		return ResponseEntity.ok(
+				ApiResponse.success("Queue reopened successfully", null)
+		);
+	}
+
     private UUID doctorUserId(Jwt jwt) {
         return UUID.fromString(jwt.getSubject());
     }
+
+    @PatchMapping("/entries/{entryId}/skip")
+    public ResponseEntity<ApiResponse<Void>> skipPatient(
+            @PathVariable UUID entryId,
+            @AuthenticationPrincipal SecurityUser securityUser
+    ) {
+        doctorQueueCommandService.skipPatient(
+                securityUser.getId(),
+                entryId
+        );
+
+        return ResponseEntity.ok(ApiResponse.success("Patient skipped successfully",null));
+    }
+
+	@PostMapping("/call-next")
+	public ResponseEntity<ApiResponse<UUID>> callNextPatient(
+			@AuthenticationPrincipal SecurityUser securityUser
+	) {
+		UUID appointmentId = doctorQueueCommandService.callNextPatient(
+				securityUser.getId()
+		);
+
+		return ResponseEntity.ok(
+				ApiResponse.success("Next patient called successfully",appointmentId)
+		);
+	}
 }

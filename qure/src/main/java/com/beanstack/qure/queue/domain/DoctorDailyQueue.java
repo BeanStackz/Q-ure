@@ -71,6 +71,13 @@ public class DoctorDailyQueue {
     }
 
     public void close(OffsetDateTime now) {
+
+        if (this.status == QueueStatus.CLOSED) {
+            throw new IllegalStateException(
+                    "Queue is already closed"
+            );
+        }
+
         this.status = QueueStatus.CLOSED;
         this.updatedAt = now;
     }
@@ -101,5 +108,17 @@ public class DoctorDailyQueue {
 
     public OffsetDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public void reopen(OffsetDateTime now) {
+
+        if (this.status == QueueStatus.OPEN) {
+            throw new IllegalStateException(
+                    "Queue is already open"
+            );
+        }
+
+        this.status = QueueStatus.OPEN;
+        this.updatedAt = now;
     }
 }

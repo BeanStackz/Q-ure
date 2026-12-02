@@ -10,6 +10,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 
+import com.beanstack.qure.queue.application.DoctorQueueCommandService;
+import com.beanstack.qure.queue.application.DoctorQueueManagementService;
 import com.beanstack.qure.queue.application.DoctorQueueQueryService;
 
 class DoctorQueueControllerTest {
@@ -18,8 +20,17 @@ class DoctorQueueControllerTest {
     void queueByDateUsesAuthenticatedJwtSubjectAsDoctorUserId() {
         DoctorQueueQueryService queueQueryService =
                 mock(DoctorQueueQueryService.class);
+        DoctorQueueCommandService queueCommandService =
+                mock(DoctorQueueCommandService.class);
+        DoctorQueueManagementService queueManagementService =
+                mock(DoctorQueueManagementService.class);
         DoctorQueueController controller =
-                new DoctorQueueController(queueQueryService);
+                new DoctorQueueController(
+                        queueQueryService,
+                        queueCommandService,
+                        queueManagementService
+
+                );
         UUID userId = UUID.randomUUID();
         LocalDate date = LocalDate.of(2026, 12, 1);
         Jwt jwt = Jwt.withTokenValue("test-token")
