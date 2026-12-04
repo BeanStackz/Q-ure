@@ -12,7 +12,6 @@ import com.beanstack.qure.doctor.exception.DoctorProfileAlreadyExistsException;
 import com.beanstack.qure.doctor.exception.DoctorProfileNotFoundException;
 import com.beanstack.qure.doctor.exception.InvalidDoctorAccountException;
 import com.beanstack.qure.doctor.domain.DoctorProfile;
-import com.beanstack.qure.doctor.domain.DoctorProfileStatus;
 import com.beanstack.qure.doctor.infrastructure.DoctorProfileRepository;
 import com.beanstack.qure.identity.domain.Role;
 import com.beanstack.qure.identity.domain.User;
@@ -54,6 +53,9 @@ public class DoctorProfileService {
                 request.consultationFee(),
                 normalize(request.clinicAddress())
         );
+        if (doctor.isEmailVerified()) {
+            profile.approve();
+        }
 
         return mapToResponse(doctorProfileRepository.save(profile));
     }
@@ -120,25 +122,12 @@ public class DoctorProfileService {
     }
 
     @Transactional
-    public DoctorProfileResponse updateProfileStatus(
-            UUID doctorUserId,
-            DoctorProfileStatus status) {
-
-        DoctorProfile profile = doctorProfileRepository
-                .findByUserId(doctorUserId)
-                .orElseThrow(DoctorProfileNotFoundException::new);
-
-        if (status == DoctorProfileStatus.APPROVED) {
-            profile.approve();
-        } else if (status == DoctorProfileStatus.REJECTED) {
-            profile.reject();
-        } else {
-            throw new InvalidDoctorAccountException(
-                    "Admin can only approve or reject a doctor profile"
-            );
-        }
-
-        return mapToResponse(doctorProfileRepository.save(profile));
+    public void approveProfileAfterEmailVerification(UUID doctorUserId) {
+        doctorProfileRepository.findByUserId(doctorUserId)
+                .ifPresent(profile -> {
+                    profile.approve();
+                    doctorProfileRepository.save(profile);
+                });
     }
 
     private User getDoctorAccount(UUID doctorUserId) {

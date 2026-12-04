@@ -46,7 +46,7 @@ public class DoctorController {
         UUID doctorUserId = UUID.fromString(jwt.getSubject());
 
         return ApiResponse.success(
-                "Doctor profile submitted for review",
+                "Doctor profile updated successfully",
                 doctorProfileService.updateOwnProfile(doctorUserId, request)
         );
     }

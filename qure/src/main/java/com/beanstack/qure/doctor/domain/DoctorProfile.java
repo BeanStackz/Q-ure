@@ -112,8 +112,6 @@ public class DoctorProfile {
         this.consultationFee = consultationFee;
         this.clinicAddress = clinicAddress;
 
-        // Changes require approval before appearing in the public directory.
-        this.profileStatus = DoctorProfileStatus.PENDING;
     }
 
     public void approve() {
@@ -193,6 +191,5 @@ public class DoctorProfile {
         this.department = department;
         this.clinicAddress = clinicAddress;
 
-        this.profileStatus = DoctorProfileStatus.PENDING;
     }
 }

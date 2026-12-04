@@ -85,6 +85,13 @@ public interface DoctorQueueEntryRepository
 			@Param("dailyQueueId") UUID dailyQueueId,
 			@Param("status") QueueEntryStatus status
 	);
+
+        long countByDailyQueueIdAndQueueNumberLessThanAndStatusIn(
+                UUID dailyQueueId,
+                Integer queueNumber,
+                List<QueueEntryStatus> statuses
+        );
+
         
 
 }

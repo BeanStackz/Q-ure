@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.*;
 import com.beanstack.qure.common.response.ApiResponse;
 import com.beanstack.qure.doctor.api.dto.DoctorProfileRequest;
 import com.beanstack.qure.doctor.api.dto.DoctorProfileResponse;
-import com.beanstack.qure.doctor.api.dto.DoctorProfileStatusRequest;
 import com.beanstack.qure.doctor.application.DoctorProfileService;
 
 import jakarta.validation.Valid;
@@ -45,20 +44,6 @@ public class AdminDoctorController {
         return ApiResponse.success(
                 "Doctor profile updated successfully",
                 doctorProfileService.adminUpdateProfile(doctorUserId, request)
-        );
-    }
-
-    @PatchMapping("/{doctorUserId}/profile/status")
-    public ApiResponse<DoctorProfileResponse> updateProfileStatus(
-            @PathVariable UUID doctorUserId,
-            @Valid @RequestBody DoctorProfileStatusRequest request) {
-
-        return ApiResponse.success(
-                "Doctor profile status updated successfully",
-                doctorProfileService.updateProfileStatus(
-                        doctorUserId,
-                        request.status()
-                )
         );
     }
 }

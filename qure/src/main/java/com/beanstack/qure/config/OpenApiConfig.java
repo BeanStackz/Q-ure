@@ -24,6 +24,7 @@ public class OpenApiConfig {
 
     private static final Set<String> PUBLIC_ENDPOINTS = Set.of(
             "POST /api/v1/auth/register",
+            "POST /api/v1/auth/register/doctor",
             "POST /api/v1/auth/login",
             "POST /api/v1/auth/refresh",
             "POST /api/v1/auth/logout",
@@ -91,7 +92,20 @@ public class OpenApiConfig {
                     "consultationFee", 120.00,
                     "clinicAddress", "100 Example Street"
             )),
-            Map.entry("DoctorProfileStatusRequest", Map.of("status", "APPROVED")),
+            Map.entry("DoctorRegistrationRequest", Map.of(
+                    "email", "doctor.demo@example.com",
+                    "password", "DemoPassw0rd!",
+                    "profile", Map.of(
+                            "displayName", "Dr. Alex Morgan",
+                            "specialization", "Cardiology",
+                            "qualifications", "MD",
+                            "experienceYears", 8,
+                            "bio", "Consultant cardiologist.",
+                            "department", "Cardiology",
+                            "consultationFee", 120.00,
+                            "clinicAddress", "100 Example Street"
+                    )
+            )),
             Map.entry("WeeklyScheduleRequest", Map.of(
                     "dayOfWeek", "MONDAY",
                     "startTime", "09:00",

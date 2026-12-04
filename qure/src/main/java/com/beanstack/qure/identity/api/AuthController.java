@@ -19,22 +19,32 @@ import org.springframework.web.bind.annotation.RestController;
 import com.beanstack.qure.common.response.ApiResponse;
 import com.beanstack.qure.identity.api.dto.AuthResponse;
 import com.beanstack.qure.identity.api.dto.ChangePasswordRequest;
+import com.beanstack.qure.identity.api.dto.DoctorRegistrationRequest;
 import com.beanstack.qure.identity.api.dto.LoginRequest;
 import com.beanstack.qure.identity.api.dto.RefreshRequest;
 import com.beanstack.qure.identity.api.dto.RegisterRequest;
 import com.beanstack.qure.identity.application.AuthService;
+import com.beanstack.qure.doctor.application.DoctorRegistrationService;
 
 import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1/auth")
-@Tag(name = "Authentication", description = "Patient registration, sign-in, and session management.")
+@Tag(
+        name = "Authentication",
+        description = "Patient and doctor registration, sign-in, and session management."
+)
 public class AuthController {
 
     private final AuthService authService;
+    private final DoctorRegistrationService doctorRegistrationService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(
+            AuthService authService,
+            DoctorRegistrationService doctorRegistrationService
+    ) {
         this.authService = authService;
+        this.doctorRegistrationService = doctorRegistrationService;
     }
 
     @PostMapping("/register")
@@ -62,6 +72,24 @@ public class AuthController {
                     "Registration successful. Please verify your email.",
                     null
             ));
+    }
+
+    @PostMapping("/register/doctor")
+    @Operation(
+            summary = "Register a doctor",
+            description = "Creates a doctor account and profile. The profile is automatically approved after email verification."
+    )
+    public ResponseEntity<?> registerDoctor(
+            @Valid @RequestBody DoctorRegistrationRequest request
+    ) {
+        doctorRegistrationService.register(request);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success(
+                        "Doctor registration successful. Please verify your email.",
+                        null
+                ));
     }
 
     @PostMapping("/login")

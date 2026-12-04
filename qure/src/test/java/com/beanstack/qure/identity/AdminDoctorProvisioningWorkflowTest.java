@@ -32,9 +32,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import com.beanstack.qure.doctor.api.dto.DoctorProfileRequest;
-import com.beanstack.qure.doctor.api.dto.DoctorProfileStatusRequest;
 import com.beanstack.qure.doctor.domain.DoctorProfile;
-import com.beanstack.qure.doctor.domain.DoctorProfileStatus;
 import com.beanstack.qure.doctor.infrastructure.DoctorProfileRepository;
 import com.beanstack.qure.identity.api.dto.DoctorAccountRequest;
 import com.beanstack.qure.identity.api.dto.LoginRequest;
@@ -74,7 +72,8 @@ class AdminDoctorProvisioningWorkflowTest {
     private EmailProvider emailProvider;
 
     @Test
-    void adminCanProvisionVerifyAndApproveDoctorProfile() throws Exception {
+    void adminCanProvisionVerifyAndCreateAutomaticallyApprovedDoctorProfile()
+            throws Exception {
         when(emailProvider.send(any(EmailMessage.class)))
                 .thenReturn("workflow-email-id");
         String adminToken = createAndLogin(
@@ -143,7 +142,7 @@ class AdminDoctorProvisioningWorkflowTest {
                         .andReturn()
         );
         assertEquals("Dr. Workflow One", createdProfile.path("displayName").asString());
-        assertEquals("PENDING", createdProfile.path("profileStatus").asString());
+        assertEquals("APPROVED", createdProfile.path("profileStatus").asString());
         assertTrue(doctorProfileRepository.findByUserId(doctorUserId).isPresent());
 
         JsonNode updatedProfile = dataOf(
@@ -168,26 +167,14 @@ class AdminDoctorProvisioningWorkflowTest {
                         )
                 )
         );
-        assertEquals("PENDING", updatedProfile.path("profileStatus").asString());
-
-        JsonNode approvedProfile = dataOf(
-                performJson(
-                        HttpMethod.PATCH,
-                        profilePath + "/status",
-                        adminToken,
-                        new DoctorProfileStatusRequest(DoctorProfileStatus.APPROVED)
-                )
-                        .andExpect(status().isOk())
-                        .andReturn()
-        );
-        assertEquals("APPROVED", approvedProfile.path("profileStatus").asString());
+        assertEquals("APPROVED", updatedProfile.path("profileStatus").asString());
 
         DoctorProfile persistedProfile = doctorProfileRepository
                 .findByUserId(doctorUserId)
                 .orElseThrow();
         assertEquals(
-                DoctorProfileStatus.APPROVED,
-                persistedProfile.getProfileStatus()
+                "APPROVED",
+                persistedProfile.getProfileStatus().name()
         );
     }
 

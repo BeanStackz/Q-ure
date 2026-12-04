@@ -10,15 +10,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.beanstack.qure.identity.application.event.VerificationEmailEvent;
 import com.beanstack.qure.identity.domain.EmailVerificationToken;
+import com.beanstack.qure.identity.domain.Role;
 import com.beanstack.qure.identity.domain.User;
 import com.beanstack.qure.identity.infrastructure.EmailVerificationTokenRepository;
 import com.beanstack.qure.identity.infrastructure.UserRepository;
+import com.beanstack.qure.doctor.application.DoctorProfileService;
 
 @Service
 public class EmailVerificationService {
 
     private final EmailVerificationTokenRepository tokenRepository;
     private final UserRepository userRepository;
+    private final DoctorProfileService doctorProfileService;
     private final IdentityTokenGenerator tokenGenerator;
     private final ApplicationEventPublisher eventPublisher;
     private final String frontendBaseUrl;
@@ -27,6 +30,7 @@ public class EmailVerificationService {
     public EmailVerificationService(
             EmailVerificationTokenRepository tokenRepository,
             UserRepository userRepository,
+            DoctorProfileService doctorProfileService,
             IdentityTokenGenerator tokenGenerator,
             ApplicationEventPublisher eventPublisher,
             @Value("${app.frontend.base-url}") String frontendBaseUrl,
@@ -35,6 +39,7 @@ public class EmailVerificationService {
     ) {
         this.tokenRepository = tokenRepository;
         this.userRepository = userRepository;
+        this.doctorProfileService = doctorProfileService;
         this.tokenGenerator = tokenGenerator;
         this.eventPublisher = eventPublisher;
         this.frontendBaseUrl = frontendBaseUrl;
@@ -99,5 +104,11 @@ public class EmailVerificationService {
 
         userRepository.save(user);
         tokenRepository.save(token);
+
+        if (user.getRole() == Role.DOCTOR) {
+            doctorProfileService.approveProfileAfterEmailVerification(
+                    user.getId()
+            );
+        }
     }
 }
