@@ -26,15 +26,18 @@ public class QueueEntryService {
     private final DoctorDailyQueueRepository dailyQueueRepository;
     private final DoctorQueueEntryRepository queueEntryRepository;
     private final ZoneId clinicZoneId;
+	private final QueueEventPublisher queueEventPublisher;
 
     public QueueEntryService(
             DoctorDailyQueueRepository dailyQueueRepository,
             DoctorQueueEntryRepository queueEntryRepository,
-            ZoneId clinicZoneId
+            ZoneId clinicZoneId,
+			QueueEventPublisher queueEventPublisher
     ) {
         this.dailyQueueRepository = dailyQueueRepository;
         this.queueEntryRepository = queueEntryRepository;
         this.clinicZoneId = clinicZoneId;
+		this.queueEventPublisher = queueEventPublisher;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -95,7 +98,14 @@ public class QueueEntryService {
                 now
         );
 
-        return queueEntryRepository.saveAndFlush(entry);
+        DoctorQueueEntry savedEntry = queueEntryRepository.saveAndFlush(entry);
+        queueEventPublisher.publish(
+                dailyQueue.getId(),
+                dailyQueue.getDoctorProfileId(),
+                now
+        );
+
+        return savedEntry;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -111,6 +121,7 @@ public class QueueEntryService {
 
         entry.startConsultation(now);
         queueEntryRepository.saveAndFlush(entry);
+        publishQueueUpdated(entry, now);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -126,6 +137,7 @@ public class QueueEntryService {
 
         entry.complete(now);
         queueEntryRepository.saveAndFlush(entry);
+        publishQueueUpdated(entry, now);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -139,7 +151,8 @@ public class QueueEntryService {
 				));
 
 		// Lock the daily queue before changing an entry.
-		dailyQueueRepository.findByIdForUpdate(entry.getDailyQueueId())
+		DoctorDailyQueue dailyQueue = dailyQueueRepository
+				.findByIdForUpdate(entry.getDailyQueueId())
 				.orElseThrow(() -> new ResponseStatusException(
 						HttpStatus.NOT_FOUND,
 						"Daily queue not found"
@@ -167,6 +180,12 @@ public class QueueEntryService {
 		entry.startConsultation(now);
 
 		queueEntryRepository.save(entry);
+
+        queueEventPublisher.publish(
+                dailyQueue.getId(),
+                dailyQueue.getDoctorProfileId(),
+                now
+        );
 	}
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -179,7 +198,8 @@ public class QueueEntryService {
 						"Queue entry not found for appointment"
 				));
 
-		dailyQueueRepository.findByIdForUpdate(entry.getDailyQueueId())
+		DoctorDailyQueue dailyQueue = dailyQueueRepository
+				.findByIdForUpdate(entry.getDailyQueueId())
 				.orElseThrow(() -> new ResponseStatusException(
 						HttpStatus.NOT_FOUND,
 						"Daily queue not found"
@@ -194,6 +214,11 @@ public class QueueEntryService {
 		entry.complete(now);
 
 		queueEntryRepository.save(entry);
+        queueEventPublisher.publish(
+                dailyQueue.getId(),
+                dailyQueue.getDoctorProfileId(),
+                now
+        );
 	}
 
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -202,7 +227,8 @@ public class QueueEntryService {
 		queueEntryRepository.findByAppointmentId(appointmentId)
 				.ifPresent(existingEntry -> {
 
-					dailyQueueRepository.findByIdForUpdate(
+					DoctorDailyQueue dailyQueue =
+							dailyQueueRepository.findByIdForUpdate(
 							existingEntry.getDailyQueueId()
 					).orElseThrow(() -> new ResponseStatusException(
 							HttpStatus.NOT_FOUND,
@@ -219,6 +245,11 @@ public class QueueEntryService {
 
 					entry.markNoShow(now);
 					queueEntryRepository.save(entry);
+                    queueEventPublisher.publish(
+                            dailyQueue.getId(),
+                            dailyQueue.getDoctorProfileId(),
+                            now
+                    );
 				});
 	}
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -255,7 +286,31 @@ public class QueueEntryService {
 		entry.skip(now);
 
 		queueEntryRepository.save(entry);
+        queueEventPublisher.publish(
+                dailyQueue.getId(),
+                dailyQueue.getDoctorProfileId(),
+                now
+        );
 	}
+
+    private void publishQueueUpdated(
+            DoctorQueueEntry entry,
+            OffsetDateTime now
+    ) {
+        DoctorDailyQueue dailyQueue = dailyQueueRepository
+                .findById(entry.getDailyQueueId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Daily queue not found"
+                ));
+
+        queueEventPublisher.publish(
+                dailyQueue.getId(),
+                dailyQueue.getDoctorProfileId(),
+                now
+        );
+    }
+
 	@Transactional(propagation = Propagation.MANDATORY)
 	public UUID callNextPatient(UUID doctorProfileId, LocalDate queueDate, OffsetDateTime now) {
 

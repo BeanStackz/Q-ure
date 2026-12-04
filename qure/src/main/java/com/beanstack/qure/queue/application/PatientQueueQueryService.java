@@ -8,7 +8,6 @@ import com.beanstack.qure.queue.api.dto.PatientQueueStatusResponse;
 import com.beanstack.qure.queue.domain.DoctorDailyQueue;
 import com.beanstack.qure.queue.domain.DoctorQueueEntry;
 import com.beanstack.qure.queue.domain.QueueEntryStatus;
-import com.beanstack.qure.queue.domain.QueueStatus;
 import com.beanstack.qure.queue.infrastructure.DoctorDailyQueueRepository;
 import com.beanstack.qure.queue.infrastructure.DoctorQueueEntryRepository;
 
@@ -20,7 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 

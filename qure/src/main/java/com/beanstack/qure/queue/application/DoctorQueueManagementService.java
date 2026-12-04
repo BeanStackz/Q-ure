@@ -29,6 +29,7 @@ public class DoctorQueueManagementService {
     private final DoctorDailyQueueRepository dailyQueueRepository;
     private final DoctorQueueEntryRepository queueEntryRepository;
     private final ZoneId clinicZoneId;
+    private final QueueEventPublisher queueEventPublisher;
 
     @Transactional
     public void closeQueue(UUID doctorUserId) {
@@ -64,9 +65,15 @@ public class DoctorQueueManagementService {
             );
         }
 
-        dailyQueue.close(OffsetDateTime.now(clinicZoneId));
+        OffsetDateTime now = OffsetDateTime.now(clinicZoneId);
+        dailyQueue.close(now);
 
         dailyQueueRepository.save(dailyQueue);
+        queueEventPublisher.publish(
+                dailyQueue.getId(),
+                dailyQueue.getDoctorProfileId(),
+                now
+        );
     }
 
     @Transactional
@@ -90,9 +97,15 @@ public class DoctorQueueManagementService {
             );
         }
 
-        dailyQueue.reopen(OffsetDateTime.now(clinicZoneId));
+        OffsetDateTime now = OffsetDateTime.now(clinicZoneId);
+        dailyQueue.reopen(now);
 
         dailyQueueRepository.save(dailyQueue);
+        queueEventPublisher.publish(
+                dailyQueue.getId(),
+                dailyQueue.getDoctorProfileId(),
+                now
+        );
     }
 
     private DoctorProfile getApprovedDoctor(UUID doctorUserId) {
