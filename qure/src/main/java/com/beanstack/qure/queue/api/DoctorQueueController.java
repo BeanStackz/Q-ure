@@ -1,7 +1,6 @@
 package com.beanstack.qure.queue.api;
 
 import com.beanstack.qure.common.response.ApiResponse;
-import com.beanstack.qure.config.SecurityUser;
 import com.beanstack.qure.queue.api.dto.DoctorDailyQueueResponse;
 import com.beanstack.qure.queue.api.dto.DoctorQueueEntryResponse;
 import com.beanstack.qure.queue.api.dto.DoctorQueueStatisticsResponse;
@@ -140,9 +139,9 @@ public class DoctorQueueController {
 
     @PatchMapping("/close")
 	public ResponseEntity<ApiResponse<Void>> closeQueue(
-			@AuthenticationPrincipal SecurityUser securityUser
+			@AuthenticationPrincipal Jwt jwt
 	) {
-		queueManagementService.closeQueue(securityUser.getId());
+		queueManagementService.closeQueue(doctorUserId(jwt));
 
 		return ResponseEntity.ok(
 				ApiResponse.success("Queue closed successfully", null)
@@ -151,9 +150,9 @@ public class DoctorQueueController {
 
 	@PatchMapping("/reopen")
 	public ResponseEntity<ApiResponse<Void>> reopenQueue(
-			@AuthenticationPrincipal SecurityUser securityUser
+			@AuthenticationPrincipal Jwt jwt
 	) {
-		queueManagementService.reopenQueue(securityUser.getId());
+		queueManagementService.reopenQueue(doctorUserId(jwt));
 
 		return ResponseEntity.ok(
 				ApiResponse.success("Queue reopened successfully", null)
@@ -167,10 +166,10 @@ public class DoctorQueueController {
     @PatchMapping("/entries/{entryId}/skip")
     public ResponseEntity<ApiResponse<Void>> skipPatient(
             @PathVariable UUID entryId,
-            @AuthenticationPrincipal SecurityUser securityUser
+            @AuthenticationPrincipal Jwt jwt
     ) {
         doctorQueueCommandService.skipPatient(
-                securityUser.getId(),
+                doctorUserId(jwt),
                 entryId
         );
 
@@ -179,10 +178,10 @@ public class DoctorQueueController {
 
 	@PostMapping("/call-next")
 	public ResponseEntity<ApiResponse<UUID>> callNextPatient(
-			@AuthenticationPrincipal SecurityUser securityUser
+			@AuthenticationPrincipal Jwt jwt
 	) {
 		UUID appointmentId = doctorQueueCommandService.callNextPatient(
-				securityUser.getId()
+				doctorUserId(jwt)
 		);
 
 		return ResponseEntity.ok(
