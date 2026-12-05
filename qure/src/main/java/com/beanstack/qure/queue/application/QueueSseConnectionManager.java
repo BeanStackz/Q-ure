@@ -1,75 +1,103 @@
+
 package com.beanstack.qure.queue.application;
 
 import com.beanstack.qure.queue.api.dto.QueueUpdateMessage;
-
+import com.beanstack.qure.queue.config.QueueSseProperties;
+import jakarta.annotation.PreDestroy;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.springframework.scheduling.annotation.Scheduled;
 
 import java.io.IOException;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-@Component
 @Slf4j
+@Component
+@RequiredArgsConstructor
 public class QueueSseConnectionManager {
 
-    private static final long SSE_TIMEOUT = 30 * 60 * 1000L;
+    private final QueueSseProperties properties;
 
     /*
-     * Daily Queue ID -> (Connection ID -> SSE Emitter)
+     * All modifications and snapshots of this map are protected
+     * by synchronized blocks.
      */
-
-    @Scheduled(fixedRate = 25000)
-    public void heartbeat() {
-        sendHeartbeats();
-    }
     private final Map<UUID, Map<UUID, SseEmitter>> connections =
-            new ConcurrentHashMap<>();
+            new HashMap<>();
+
+    private int totalConnections = 0;
 
     public SseEmitter subscribe(UUID dailyQueueId) {
+        Objects.requireNonNull(dailyQueueId, "dailyQueueId must not be null");
 
         UUID connectionId = UUID.randomUUID();
 
-        SseEmitter emitter = new SseEmitter(SSE_TIMEOUT);
-
-        connections.compute(
-                dailyQueueId,
-                (id, existingConnections) -> {
-                    Map<UUID, SseEmitter> queueConnections =
-                            existingConnections != null
-                                    ? existingConnections
-                                    : new ConcurrentHashMap<>();
-
-                    queueConnections.put(connectionId, emitter);
-
-                    return queueConnections;
-                }
+        SseEmitter emitter = new SseEmitter(
+                properties.timeoutMillis()
         );
 
-        emitter.onCompletion(
-                () -> removeConnection(dailyQueueId, connectionId)
+        AtomicBoolean removed = new AtomicBoolean(false);
+
+        synchronized (this) {
+
+            Map<UUID, SseEmitter> queueConnections =
+                    connections.computeIfAbsent(
+                            dailyQueueId,
+                            ignored -> new HashMap<>()
+                    );
+
+            if (totalConnections >= properties.maxTotalConnections()) {
+
+                if (queueConnections.isEmpty()) {
+                    connections.remove(dailyQueueId);
+                }
+
+                throw new ResponseStatusException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Maximum SSE connections reached"
+                );
+            }
+
+            if (queueConnections.size()
+                    >= properties.maxConnectionsPerQueue()) {
+
+                if (queueConnections.isEmpty()) {
+                    connections.remove(dailyQueueId);
+                }
+
+                throw new ResponseStatusException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Maximum connections reached for this queue"
+                );
+            }
+
+            queueConnections.put(connectionId, emitter);
+            totalConnections++;
+        }
+
+        emitter.onCompletion(() ->
+                removeConnection(dailyQueueId, connectionId, removed)
         );
 
         emitter.onTimeout(() -> {
-            log.debug("SSE connection timed out: {}", connectionId);
+            removeConnection(dailyQueueId, connectionId, removed);
             emitter.complete();
-            removeConnection(dailyQueueId, connectionId);
         });
 
-        emitter.onError(error -> {
-            log.debug(
-                    "SSE connection error. ConnectionId={}, Error={}",
-                    connectionId,
-                    error.getMessage()
-            );
-
-            removeConnection(dailyQueueId, connectionId);
-        });
+        emitter.onError(exception ->
+                removeConnection(dailyQueueId, connectionId, removed)
+        );
 
         try {
             emitter.send(
@@ -80,15 +108,25 @@ public class QueueSseConnectionManager {
                                     OffsetDateTime.now()
                             ))
             );
-        } catch (IOException exception) {
-            removeConnection(dailyQueueId, connectionId);
+        } catch (IOException | IllegalStateException exception) {
+
+            removeConnection(dailyQueueId, connectionId, removed);
+
             emitter.completeWithError(exception);
+
+            log.debug(
+                    "Unable to establish SSE connection: {}",
+                    connectionId,
+                    exception
+            );
+            return emitter;
         }
 
         log.debug(
-                "SSE client connected. QueueId={}, ConnectionId={}",
+                "SSE connection registered. Queue={}, Connection={}, Total={}",
                 dailyQueueId,
-                connectionId
+                connectionId,
+                getTotalConnectionCount()
         );
 
         return emitter;
@@ -98,12 +136,21 @@ public class QueueSseConnectionManager {
             UUID dailyQueueId,
             OffsetDateTime occurredAt
     ) {
+        Objects.requireNonNull(dailyQueueId, "dailyQueueId must not be null");
+        Objects.requireNonNull(occurredAt, "occurredAt must not be null");
 
-        Map<UUID, SseEmitter> queueConnections =
-                connections.get(dailyQueueId);
+        List<Map.Entry<UUID, SseEmitter>> queueConnections;
 
-        if (queueConnections == null || queueConnections.isEmpty()) {
-            return;
+        synchronized (this) {
+
+            Map<UUID, SseEmitter> current =
+                    connections.get(dailyQueueId);
+
+            if (current == null || current.isEmpty()) {
+                return;
+            }
+
+            queueConnections = new ArrayList<>(current.entrySet());
         }
 
         QueueUpdateMessage message = new QueueUpdateMessage(
@@ -111,54 +158,71 @@ public class QueueSseConnectionManager {
                 occurredAt
         );
 
-        for (Map.Entry<UUID, SseEmitter> entry :
-                queueConnections.entrySet()) {
-
-            UUID connectionId = entry.getKey();
-            SseEmitter emitter = entry.getValue();
+        for (Map.Entry<UUID, SseEmitter> connection
+                : queueConnections) {
 
             try {
-                emitter.send(
+                connection.getValue().send(
                         SseEmitter.event()
                                 .name("QUEUE_UPDATED")
                                 .data(message)
                 );
-
             } catch (IOException | IllegalStateException exception) {
 
-                log.debug(
-                        "Unable to publish SSE event. ConnectionId={}",
-                        connectionId
+                removeConnection(
+                        dailyQueueId,
+                        connection.getKey(),
+                        null
                 );
 
-                removeConnection(dailyQueueId, connectionId);
-                emitter.completeWithError(exception);
+                connection.getValue().completeWithError(exception);
+
+                log.debug(
+                        "Removed failed SSE connection: {}",
+                        connection.getKey()
+                );
             }
         }
     }
 
+    @Scheduled(
+            fixedRateString =
+                    "${app.queue.sse.heartbeat-interval-millis:25000}"
+    )
     public void sendHeartbeats() {
 
-        for (Map.Entry<UUID, Map<UUID, SseEmitter>> queueEntry :
-                connections.entrySet()) {
+        List<Map.Entry<UUID, HashMap<UUID, SseEmitter>>> queueSnapshots;
 
-            UUID dailyQueueId = queueEntry.getKey();
+        synchronized (this) {
 
-            for (Map.Entry<UUID, SseEmitter> connectionEntry :
-                    queueEntry.getValue().entrySet()) {
+            queueSnapshots = connections.entrySet()
+                    .stream()
+                    .map(entry -> Map.entry(
+                            entry.getKey(),
+                            new HashMap<>(entry.getValue())
+                    ))
+                    .toList();
+        }
 
-                UUID connectionId = connectionEntry.getKey();
-                SseEmitter emitter = connectionEntry.getValue();
+        for (Map.Entry<UUID, HashMap<UUID, SseEmitter>> queue
+                : queueSnapshots) {
+
+            for (Map.Entry<UUID, SseEmitter> connection
+                    : queue.getValue().entrySet()) {
 
                 try {
-                    emitter.send(
+                    connection.getValue().send(
                             SseEmitter.event().comment("heartbeat")
                     );
-
                 } catch (IOException | IllegalStateException exception) {
 
-                    removeConnection(dailyQueueId, connectionId);
-                    emitter.completeWithError(exception);
+                    removeConnection(
+                            queue.getKey(),
+                            connection.getKey(),
+                            null
+                    );
+
+                    connection.getValue().completeWithError(exception);
                 }
             }
         }
@@ -166,28 +230,41 @@ public class QueueSseConnectionManager {
 
     private void removeConnection(
             UUID dailyQueueId,
-            UUID connectionId
+            UUID connectionId,
+            AtomicBoolean removed
     ) {
 
-        connections.computeIfPresent(
-                dailyQueueId,
-                (id, queueConnections) -> {
-                    queueConnections.remove(connectionId);
+        if (removed != null && !removed.compareAndSet(false, true)) {
+            return;
+        }
 
-                    return queueConnections.isEmpty()
-                            ? null
-                            : queueConnections;
-                }
-        );
+        synchronized (this) {
 
-        log.debug(
-                "SSE client disconnected. QueueId={}, ConnectionId={}",
-                dailyQueueId,
-                connectionId
-        );
+            Map<UUID, SseEmitter> queueConnections =
+                    connections.get(dailyQueueId);
+
+            if (queueConnections == null) {
+                return;
+            }
+
+            SseEmitter deleted = queueConnections.remove(connectionId);
+
+            if (deleted != null) {
+                totalConnections--;
+            }
+
+            if (queueConnections.isEmpty()) {
+                connections.remove(dailyQueueId);
+            }
+        }
     }
 
-    public int getConnectionCount(UUID dailyQueueId) {
+    public synchronized int getTotalConnectionCount() {
+        return totalConnections;
+    }
+
+    public synchronized int getConnectionCount(UUID dailyQueueId) {
+        Objects.requireNonNull(dailyQueueId, "dailyQueueId must not be null");
 
         Map<UUID, SseEmitter> queueConnections =
                 connections.get(dailyQueueId);
@@ -195,5 +272,29 @@ public class QueueSseConnectionManager {
         return queueConnections == null
                 ? 0
                 : queueConnections.size();
+    }
+
+    @PreDestroy
+    public void shutdown() {
+
+        List<SseEmitter> activeEmitters;
+
+        synchronized (this) {
+
+            activeEmitters = connections.values()
+                    .stream()
+                    .flatMap(queue -> queue.values().stream())
+                    .toList();
+
+            connections.clear();
+            totalConnections = 0;
+        }
+
+        log.info(
+                "Closing {} active SSE connections during shutdown",
+                activeEmitters.size()
+        );
+
+        activeEmitters.forEach(SseEmitter::complete);
     }
 }
