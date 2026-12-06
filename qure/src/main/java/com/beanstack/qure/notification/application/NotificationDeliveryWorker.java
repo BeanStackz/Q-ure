@@ -1,0 +1,201 @@
+
+package com.beanstack.qure.notification.application;
+
+import com.beanstack.qure.notification.config.NotificationProperties;
+import com.beanstack.qure.notification.provider.EmailMessage;
+import com.beanstack.qure.notification.service.EmailService;
+import com.beanstack.qure.notification.service.EmailTemplateService;
+
+import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
+
+@Slf4j
+@Component
+@ConditionalOnProperty(
+        name = "app.notification.worker.enabled",
+        havingValue = "true",
+        matchIfMissing = false
+)
+public class NotificationDeliveryWorker {
+
+    private final NotificationDeliveryClaimService claimService;
+    private final NotificationDeliveryResultService resultService;
+    private final EmailService emailService;
+    private final EmailTemplateService templateService;
+    private final NotificationProperties properties;
+    private final Executor notificationExecutor;
+
+    private final Semaphore availableSlots;
+    private final String workerId = UUID.randomUUID().toString();
+
+    public NotificationDeliveryWorker(
+            NotificationDeliveryClaimService claimService,
+            NotificationDeliveryResultService resultService,
+            EmailService emailService,
+            EmailTemplateService templateService,
+            NotificationProperties properties,
+            @Qualifier("notificationExecutor") Executor notificationExecutor
+    ) {
+        this.claimService = claimService;
+        this.resultService = resultService;
+        this.emailService = emailService;
+        this.templateService = templateService;
+        this.properties = properties;
+        this.notificationExecutor = notificationExecutor;
+
+        this.availableSlots = new Semaphore(
+                properties.maxConcurrentJobs()
+        );
+    }
+
+    @Scheduled(
+            fixedDelayString =
+                    "${app.notification.worker.poll-interval-ms:5000}"
+    )
+    public void poll() {
+
+        int acquiredSlots = 0;
+
+        while (acquiredSlots < properties.maxConcurrentJobs()
+                && availableSlots.tryAcquire()) {
+
+            acquiredSlots++;
+        }
+
+        if (acquiredSlots == 0) {
+            return;
+        }
+
+        List<ClaimedEmailNotification> notifications;
+
+        try {
+            notifications = claimService.claimBatch(
+                    workerId,
+                    Math.min(acquiredSlots, properties.batchSize())
+            );
+        } catch (Exception exception) {
+
+            availableSlots.release(acquiredSlots);
+
+            log.error("Unable to claim notification jobs", exception);
+
+            return;
+        }
+
+        int unusedSlots = acquiredSlots - notifications.size();
+
+        if (unusedSlots > 0) {
+            availableSlots.release(unusedSlots);
+        }
+
+        for (ClaimedEmailNotification notification : notifications) {
+
+            try {
+                notificationExecutor.execute(
+                        () -> deliver(notification)
+                );
+            } catch (RejectedExecutionException exception) {
+
+                availableSlots.release();
+
+                log.error(
+                        "Notification worker rejected job {}",
+                        notification.notificationId(),
+                        exception
+                );
+
+                // The job remains PROCESSING.
+                // Lease recovery will handle abandoned jobs.
+            }
+        }
+    }
+
+    private void deliver(ClaimedEmailNotification notification) {
+
+        try {
+            EmailMessage message;
+            String providerMessageId;
+
+            // First: render and send.
+            try {
+                message = templateService.renderEmail(
+                        notification.templateKey(),
+                        notification.payload(),
+                        notification.recipient(),
+                        notification.subject()
+                );
+
+                providerMessageId = emailService.sendEmail(message);
+
+            } catch (Exception deliveryException) {
+
+                log.error(
+                        "Email delivery failed. Notification={}",
+                        notification.notificationId(),
+                        deliveryException
+                );
+
+                resultService.markAsFailed(
+                        notification.notificationId(),
+                        notification.attemptId(),
+                        deliveryException.getClass().getSimpleName(),
+                        safeErrorMessage(deliveryException)
+                );
+
+                return;
+            }
+
+            // Second: persist provider acceptance.
+            try {
+                resultService.markAsSent(
+                        notification.notificationId(),
+                        notification.attemptId(),
+                        providerMessageId
+                );
+
+                log.info(
+                        "Email accepted by provider. Notification={}",
+                        notification.notificationId()
+                );
+
+            } catch (Exception persistenceException) {
+
+                log.error(
+                        "Email was accepted by provider but its result "
+                                + "could not be persisted. Notification={}",
+                        notification.notificationId(),
+                        persistenceException
+                );
+
+                // Leave PROCESSING for lease recovery.
+                // Do not incorrectly mark the provider delivery as failed.
+            }
+
+        } finally {
+            availableSlots.release();
+        }
+    }
+
+    private String safeErrorMessage(Exception exception) {
+
+        String message = exception.getMessage();
+
+        if (message == null || message.isBlank()) {
+            return exception.getClass().getSimpleName();
+        }
+
+        return message.length() > 2000
+                ? message.substring(0, 2000)
+                : message;
+    }
+}
