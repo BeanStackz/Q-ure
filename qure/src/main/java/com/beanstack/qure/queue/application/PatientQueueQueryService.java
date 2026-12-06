@@ -8,6 +8,7 @@ import com.beanstack.qure.queue.api.dto.PatientQueueStatusResponse;
 import com.beanstack.qure.queue.domain.DoctorDailyQueue;
 import com.beanstack.qure.queue.domain.DoctorQueueEntry;
 import com.beanstack.qure.queue.domain.QueueEntryStatus;
+import com.beanstack.qure.queue.domain.QueueStatus;
 import com.beanstack.qure.queue.infrastructure.DoctorDailyQueueRepository;
 import com.beanstack.qure.queue.infrastructure.DoctorQueueEntryRepository;
 
@@ -19,6 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,6 +35,7 @@ public class PatientQueueQueryService {
     private final AppointmentRepository appointmentRepository;
     private final DoctorDailyQueueRepository dailyQueueRepository;
     private final DoctorQueueEntryRepository queueEntryRepository;
+    private final ZoneId clinicZoneId;
 
     @Value("${app.queue.default-consultation-duration-minutes:15}")
     private int defaultConsultationDurationMinutes;
@@ -71,33 +76,42 @@ public class PatientQueueQueryService {
                         "Daily queue not found"
                 ));
 
-        long patientsAhead = 0;
+        long waitingPatientsAhead = 0;
 
         if (queueEntry.getStatus() == QueueEntryStatus.WAITING) {
-            patientsAhead = queueEntryRepository
+            waitingPatientsAhead = queueEntryRepository
                     .countByDailyQueueIdAndQueueNumberLessThanAndStatusIn(
                             dailyQueue.getId(),
                             queueEntry.getQueueNumber(),
-                            List.of(
-                                    QueueEntryStatus.WAITING,
-                                    QueueEntryStatus.IN_CONSULTATION
-                            )
+                            List.of(QueueEntryStatus.WAITING)
                     );
         }
 
-        Integer currentlyServingQueueNumber =
-                queueEntryRepository
-                        .findFirstByDailyQueueIdAndStatusOrderByQueueNumberAsc(
-                                dailyQueue.getId(),
-                                QueueEntryStatus.IN_CONSULTATION
-                        )
-                        .map(DoctorQueueEntry::getQueueNumber)
-                        .orElse(null);
+        DoctorQueueEntry currentlyServingEntry = queueEntryRepository
+                .findFirstByDailyQueueIdAndStatusOrderByQueueNumberAsc(
+                        dailyQueue.getId(),
+                        QueueEntryStatus.IN_CONSULTATION
+                )
+                .orElse(null);
 
-        Integer estimatedWaitMinutes = calculateEstimatedWait(
-                queueEntry.getStatus(),
-                patientsAhead
+        Integer currentlyServingQueueNumber = currentlyServingEntry == null
+                ? null
+                : currentlyServingEntry.getQueueNumber();
+
+        OffsetDateTime now = OffsetDateTime.now(clinicZoneId);
+
+        Integer estimatedWaitMinutes = calculateEstimatedWaitMinutes(
+                queueEntry,
+                dailyQueue,
+                waitingPatientsAhead,
+                currentlyServingEntry,
+                now
         );
+
+        OffsetDateTime lastUpdatedAt =
+                queueEntry.getUpdatedAt().isAfter(dailyQueue.getUpdatedAt())
+                        ? queueEntry.getUpdatedAt()
+                        : dailyQueue.getUpdatedAt();
 
         return new PatientQueueStatusResponse(
                 appointment.getId(),
@@ -105,24 +119,60 @@ public class PatientQueueQueryService {
                 queueEntry.getQueueNumber(),
                 dailyQueue.getStatus(),
                 queueEntry.getStatus(),
-                patientsAhead,
+                waitingPatientsAhead,
                 currentlyServingQueueNumber,
                 estimatedWaitMinutes,
-                queueEntry.getUpdatedAt()
+                lastUpdatedAt
         );
     }
 
-    private Integer calculateEstimatedWait(
-            QueueEntryStatus entryStatus,
-            long patientsAhead
+    private Integer calculateEstimatedWaitMinutes(
+            DoctorQueueEntry patientEntry,
+            DoctorDailyQueue dailyQueue,
+            long waitingPatientsAhead,
+            DoctorQueueEntry currentlyServingEntry,
+            OffsetDateTime now
     ) {
 
-        if (entryStatus != QueueEntryStatus.WAITING) {
+        if (patientEntry.getStatus() == QueueEntryStatus.IN_CONSULTATION) {
             return 0;
         }
 
+        if (patientEntry.getStatus() != QueueEntryStatus.WAITING) {
+            return null;
+        }
+
+        if (dailyQueue.getStatus() == QueueStatus.CLOSED) {
+            return null;
+        }
+
+        long remainingConsultationMinutes = 0;
+
+        if (currentlyServingEntry != null
+                && currentlyServingEntry.getQueueNumber()
+                        < patientEntry.getQueueNumber()) {
+
+            Appointment currentAppointment = appointmentRepository
+                    .findById(currentlyServingEntry.getAppointmentId())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Appointment for current queue entry not found"
+                    ));
+
+            long remainingMillis = Duration.between(
+                    now,
+                    currentAppointment.getEndAt()
+            ).toMillis();
+
+            remainingConsultationMinutes = Math.max(
+                    0,
+                    (remainingMillis + 59_999) / 60_000
+            );
+        }
+
         return Math.toIntExact(
-                patientsAhead * defaultConsultationDurationMinutes
+                remainingConsultationMinutes
+                        + waitingPatientsAhead
+                        * defaultConsultationDurationMinutes
         );
     }
 }

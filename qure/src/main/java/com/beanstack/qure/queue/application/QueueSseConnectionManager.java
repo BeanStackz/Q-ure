@@ -297,4 +297,56 @@ public class QueueSseConnectionManager {
 
         activeEmitters.forEach(SseEmitter::complete);
     }
+
+
+    @Scheduled(
+            fixedRateString =
+                    "${app.queue.sse.sync-interval-millis:60000}"
+    )
+    public void sendSyncSignals() {
+
+        List<Map.Entry<UUID, HashMap<UUID, SseEmitter>>> snapshots;
+
+        synchronized (this) {
+            snapshots = connections.entrySet()
+                    .stream()
+                    .map(entry -> Map.entry(
+                            entry.getKey(),
+                            new HashMap<>(entry.getValue())
+                    ))
+                    .toList();
+        }
+
+        OffsetDateTime now = OffsetDateTime.now();
+
+        for (Map.Entry<UUID, HashMap<UUID, SseEmitter>> queue
+                : snapshots) {
+
+            for (Map.Entry<UUID, SseEmitter> connection
+                    : queue.getValue().entrySet()) {
+
+                try {
+                    connection.getValue().send(
+                            SseEmitter.event()
+                                    .name("SYNC_REQUIRED")
+                                    .data(new QueueUpdateMessage(
+                                            "SYNC_REQUIRED",
+                                            now
+                                    ))
+                    );
+
+                } catch (IOException | IllegalStateException exception) {
+
+                    removeConnection(
+                            queue.getKey(),
+                            connection.getKey(),
+                            null
+                    );
+
+                    connection.getValue().completeWithError(exception);
+                }
+            }
+        }
+    }
+
 }
