@@ -45,8 +45,10 @@ public class NotificationDeliveryClaimService {
 
         for (NotificationOutbox notification : notifications) {
 
-            notification.markAsProcessing(workerId, now);
-            notification.recordAttempt();
+            String claimToken = workerId + ":" + UUID.randomUUID();
+
+			notification.markAsProcessing(claimToken, now);
+			notification.recordAttempt();
 
             int attemptNumber = notification.getTotalAttempts();
 
@@ -56,12 +58,14 @@ public class NotificationDeliveryClaimService {
                             attemptNumber,
                             now
                     );
+            
 
             attemptRepository.save(attempt);
 
             claimed.add(new ClaimedEmailNotification(
                     notification.getId(),
                     attempt.getId(),
+                    claimToken,
                     attemptNumber,
                     notification.getRecipientAddress(),
                     notification.getSubject(),

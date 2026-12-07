@@ -30,6 +30,7 @@ public class NotificationDeliveryWorker {
 
     private final NotificationDeliveryClaimService claimService;
     private final NotificationDeliveryResultService resultService;
+    private final EmailFailureClassifier failureClassifier;
     private final EmailService emailService;
     private final EmailTemplateService templateService;
     private final NotificationProperties properties;
@@ -41,6 +42,7 @@ public class NotificationDeliveryWorker {
     public NotificationDeliveryWorker(
             NotificationDeliveryClaimService claimService,
             NotificationDeliveryResultService resultService,
+            EmailFailureClassifier failureClassifier,
             EmailService emailService,
             EmailTemplateService templateService,
             NotificationProperties properties,
@@ -48,6 +50,7 @@ public class NotificationDeliveryWorker {
     ) {
         this.claimService = claimService;
         this.resultService = resultService;
+        this.failureClassifier = failureClassifier;
         this.emailService = emailService;
         this.templateService = templateService;
         this.properties = properties;
@@ -124,9 +127,6 @@ public class NotificationDeliveryWorker {
 
         try {
             EmailMessage message;
-            String providerMessageId;
-
-            // First: render and send.
             try {
                 message = templateService.renderEmail(
                         notification.templateKey(),
@@ -134,52 +134,56 @@ public class NotificationDeliveryWorker {
                         notification.recipient(),
                         notification.subject()
                 );
-
-                providerMessageId = emailService.sendEmail(message);
-
-            } catch (Exception deliveryException) {
-
-                log.error(
-                        "Email delivery failed. Notification={}",
-                        notification.notificationId(),
-                        deliveryException
-                );
-
-                resultService.markAsFailed(
+            } catch (Exception templateException) {
+                resultService.handleFailure(
                         notification.notificationId(),
                         notification.attemptId(),
-                        deliveryException.getClass().getSimpleName(),
-                        safeErrorMessage(deliveryException)
+                        notification.claimToken(),
+                        "INVALID_EMAIL_TEMPLATE",
+                        safeErrorMessage(templateException),
+                        false
                 );
 
                 return;
             }
 
-            // Second: persist provider acceptance.
+            String providerMessageId;
+            try {
+                providerMessageId = emailService.sendEmail(message);
+            } catch (Exception providerException) {
+                resultService.handleFailure(
+                        notification.notificationId(),
+                        notification.attemptId(),
+                        notification.claimToken(),
+                        failureClassifier.errorCode(providerException),
+                        safeErrorMessage(providerException),
+                        failureClassifier.isRetryable(providerException)
+                );
+
+                return;
+            }
+
             try {
                 resultService.markAsSent(
                         notification.notificationId(),
                         notification.attemptId(),
+                        notification.claimToken(),
                         providerMessageId
                 );
-
-                log.info(
-                        "Email accepted by provider. Notification={}",
-                        notification.notificationId()
-                );
-
             } catch (Exception persistenceException) {
-
                 log.error(
-                        "Email was accepted by provider but its result "
-                                + "could not be persisted. Notification={}",
+                        "Provider accepted email but result persistence failed. ID={}",
                         notification.notificationId(),
                         persistenceException
                 );
-
-                // Leave PROCESSING for lease recovery.
-                // Do not incorrectly mark the provider delivery as failed.
             }
+
+        } catch (Exception exception) {
+            log.error(
+                    "Unexpected notification worker failure. ID={}",
+                    notification.notificationId(),
+                    exception
+            );
 
         } finally {
             availableSlots.release();

@@ -2,13 +2,18 @@
 package com.beanstack.qure.notification.infrastructure;
 
 import com.beanstack.qure.notification.domain.NotificationOutbox;
+
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface NotificationOutboxRepository
@@ -82,5 +87,31 @@ public interface NotificationOutboxRepository
             @Param("now") OffsetDateTime now,
             @Param("batchSize") int batchSize
     );
+
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT n
+        FROM NotificationOutbox n
+        WHERE n.id = :id
+        """)
+    Optional<NotificationOutbox> findByIdForUpdate(
+            @Param("id") UUID id
+    );
+
+    @Query(value = """
+        SELECT id
+        FROM notification_outbox
+        WHERE status = 'PROCESSING'
+        AND locked_at <= :cutoff
+        ORDER BY locked_at ASC
+        LIMIT :batchSize
+        FOR UPDATE SKIP LOCKED
+        """, nativeQuery = true)
+    List<UUID> findExpiredProcessingIds(
+            @Param("cutoff") OffsetDateTime cutoff,
+            @Param("batchSize") int batchSize
+    );
+
 
 }

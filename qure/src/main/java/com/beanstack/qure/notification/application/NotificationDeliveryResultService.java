@@ -20,21 +20,29 @@ public class NotificationDeliveryResultService {
 
     private final NotificationOutboxRepository outboxRepository;
     private final NotificationDeliveryAttemptRepository attemptRepository;
+    private final NotificationRetryPolicy retryPolicy;
 
     @Transactional
     public void markAsSent(
             UUID notificationId,
             UUID attemptId,
+            String claimToken,
             String providerMessageId
     ) {
 
         OffsetDateTime now = OffsetDateTime.now();
 
         NotificationOutbox notification = outboxRepository
-                .findById(notificationId)
+                .findByIdForUpdate(notificationId)
                 .orElseThrow(() -> new IllegalStateException(
                         "Notification not found: " + notificationId
                 ));
+
+        if (!notification.isOwnedBy(claimToken)) {
+            throw new IllegalStateException(
+                    "Notification claim has expired or been replaced"
+            );
+        }
 
         NotificationDeliveryAttempt attempt = attemptRepository
                 .findById(attemptId)
@@ -47,20 +55,28 @@ public class NotificationDeliveryResultService {
     }
 
     @Transactional
-    public void markAsFailed(
+    public void handleFailure(
             UUID notificationId,
             UUID attemptId,
+            String claimToken,
             String errorCode,
-            String errorMessage
+            String errorMessage,
+            boolean retryable
     ) {
 
         OffsetDateTime now = OffsetDateTime.now();
 
         NotificationOutbox notification = outboxRepository
-                .findById(notificationId)
+                .findByIdForUpdate(notificationId)
                 .orElseThrow(() -> new IllegalStateException(
                         "Notification not found: " + notificationId
                 ));
+
+        if (!notification.isOwnedBy(claimToken)) {
+            throw new IllegalStateException(
+                    "Notification claim has expired or been replaced"
+            );
+        }
 
         NotificationDeliveryAttempt attempt = attemptRepository
                 .findById(attemptId)
@@ -68,7 +84,31 @@ public class NotificationDeliveryResultService {
                         "Delivery attempt not found: " + attemptId
                 ));
 
-        notification.markAsFailed(errorCode, errorMessage, now);
         attempt.markAsFailed(errorCode, errorMessage, now);
+
+        if (retryable && notification.getTotalAttempts()
+                < notification.getMaxAttempts()) {
+
+            OffsetDateTime nextAttemptAt = now.plus(
+                    retryPolicy.calculateDelay(
+                            notification.getTotalAttempts()
+                    )
+            );
+
+            notification.scheduleRetry(
+                    nextAttemptAt,
+                    errorCode,
+                    errorMessage,
+                    now
+            );
+
+        } else {
+
+            notification.markAsFailed(
+                    errorCode,
+                    errorMessage,
+                    now
+            );
+        }
     }
 }

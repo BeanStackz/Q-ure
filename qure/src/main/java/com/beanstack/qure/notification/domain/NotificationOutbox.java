@@ -89,11 +89,11 @@ public class NotificationOutbox {
     }
 
     public void markAsProcessing(
-            String workerId,
+            String claimToken,
             OffsetDateTime now
     ) {
         this.status = NotificationStatus.PROCESSING;
-        this.lockedBy = workerId;
+        this.lockedBy = claimToken;
         this.lockedAt = now;
         this.updatedAt = now;
     }
@@ -149,4 +149,11 @@ public class NotificationOutbox {
         this.lockedBy = null;
         this.updatedAt = now;
     }
+
+    public boolean isOwnedBy(String claimToken) {
+        return status == NotificationStatus.PROCESSING
+                && claimToken.equals(lockedBy);
+    }
+
+    
 }

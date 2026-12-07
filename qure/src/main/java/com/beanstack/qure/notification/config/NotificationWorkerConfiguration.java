@@ -10,7 +10,10 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import java.util.concurrent.Executor;
 
 @Configuration
-@EnableConfigurationProperties(NotificationProperties.class)
+@EnableConfigurationProperties({
+        NotificationProperties.class,
+        NotificationRetryProperties.class
+})
 public class NotificationWorkerConfiguration {
 
     @Bean
