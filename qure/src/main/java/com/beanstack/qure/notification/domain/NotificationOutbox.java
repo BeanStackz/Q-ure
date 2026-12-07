@@ -150,6 +150,19 @@ public class NotificationOutbox {
         this.updatedAt = now;
     }
 
+    public void markAsCancelled(
+            String errorCode,
+            String errorMessage,
+            OffsetDateTime now
+    ) {
+        this.status = NotificationStatus.CANCELLED;
+        this.lastErrorCode = errorCode;
+        this.lastErrorMessage = errorMessage;
+        this.lockedAt = null;
+        this.lockedBy = null;
+        this.updatedAt = now;
+    }
+
     public boolean isOwnedBy(String claimToken) {
         return status == NotificationStatus.PROCESSING
                 && claimToken.equals(lockedBy);

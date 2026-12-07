@@ -1,6 +1,7 @@
 
 package com.beanstack.qure.notification.application;
 
+import com.beanstack.qure.appointment.application.AppointmentReminderValidationService;
 import com.beanstack.qure.notification.config.NotificationProperties;
 import com.beanstack.qure.notification.provider.EmailMessage;
 import com.beanstack.qure.notification.service.EmailService;
@@ -30,6 +31,7 @@ public class NotificationDeliveryWorker {
 
     private final NotificationDeliveryClaimService claimService;
     private final NotificationDeliveryResultService resultService;
+    private final AppointmentReminderValidationService reminderValidationService;
     private final EmailFailureClassifier failureClassifier;
     private final EmailService emailService;
     private final EmailTemplateService templateService;
@@ -42,6 +44,7 @@ public class NotificationDeliveryWorker {
     public NotificationDeliveryWorker(
             NotificationDeliveryClaimService claimService,
             NotificationDeliveryResultService resultService,
+            AppointmentReminderValidationService reminderValidationService,
             EmailFailureClassifier failureClassifier,
             EmailService emailService,
             EmailTemplateService templateService,
@@ -50,6 +53,7 @@ public class NotificationDeliveryWorker {
     ) {
         this.claimService = claimService;
         this.resultService = resultService;
+        this.reminderValidationService = reminderValidationService;
         this.failureClassifier = failureClassifier;
         this.emailService = emailService;
         this.templateService = templateService;
@@ -126,6 +130,26 @@ public class NotificationDeliveryWorker {
     private void deliver(ClaimedEmailNotification notification) {
 
         try {
+            if ("APPOINTMENT_REMINDER".equals(notification.templateKey())
+                    && !reminderValidationService.isReminderValid(
+                            notification.payload()
+                    )) {
+                resultService.markAsCancelled(
+                        notification.notificationId(),
+                        notification.attemptId(),
+                        notification.claimToken(),
+                        "APPOINTMENT_NO_LONGER_VALID",
+                        "Appointment was cancelled, rescheduled, or no longer exists"
+                );
+
+                log.info(
+                        "Skipped stale appointment reminder. Notification ID={}",
+                        notification.notificationId()
+                );
+
+                return;
+            }
+
             EmailMessage message;
             try {
                 message = templateService.renderEmail(

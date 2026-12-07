@@ -129,6 +129,8 @@ class AppointmentNotificationServiceTest {
                 "APPOINTMENT_REMINDER",
                 "Upcoming Appointment Reminder",
                 Map.of(
+                        "appointmentId", appointmentId.toString(),
+                        "appointmentStartAt", start.toString(),
                         "patientName", "Patient Name",
                         "doctorName", "Doctor Name",
                         "appointmentTime", "07 Dec 2026, 04:30 PM",

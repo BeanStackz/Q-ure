@@ -130,6 +130,8 @@ public class AppointmentNotificationService {
                 "APPOINTMENT_REMINDER",
                 "Upcoming Appointment Reminder",
                 Map.of(
+                        "appointmentId", appointmentId.toString(),
+                        "appointmentStartAt", appointmentStart.toString(),
                         "patientName", patientName,
                         "doctorName", doctorName,
                         "appointmentTime", formatTime(appointmentStart),

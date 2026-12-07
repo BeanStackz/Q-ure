@@ -55,6 +55,38 @@ public class NotificationDeliveryResultService {
     }
 
     @Transactional
+    public void markAsCancelled(
+            UUID notificationId,
+            UUID attemptId,
+            String claimToken,
+            String reasonCode,
+            String reasonMessage
+    ) {
+        OffsetDateTime now = OffsetDateTime.now();
+
+        NotificationOutbox notification = outboxRepository
+                .findByIdForUpdate(notificationId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Notification not found: " + notificationId
+                ));
+
+        if (!notification.isOwnedBy(claimToken)) {
+            throw new IllegalStateException(
+                    "Notification claim has expired or been replaced"
+            );
+        }
+
+        NotificationDeliveryAttempt attempt = attemptRepository
+                .findById(attemptId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Delivery attempt not found: " + attemptId
+                ));
+
+        attempt.markAsFailed(reasonCode, reasonMessage, now);
+        notification.markAsCancelled(reasonCode, reasonMessage, now);
+    }
+
+    @Transactional
     public void handleFailure(
             UUID notificationId,
             UUID attemptId,
