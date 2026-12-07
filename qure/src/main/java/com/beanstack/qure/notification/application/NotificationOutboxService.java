@@ -52,6 +52,15 @@ public class NotificationOutboxService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
+    public int cancelPendingAppointmentReminders(UUID appointmentId) {
+        return outboxRepository.cancelPendingAppointmentReminders(
+                "appointment:reminder:24h:" + appointmentId,
+                "appointment:reminder:2h:" + appointmentId,
+                OffsetDateTime.now(ZoneOffset.UTC)
+        );
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
     public boolean enqueue(
             String eventType,
             String idempotencyKey,

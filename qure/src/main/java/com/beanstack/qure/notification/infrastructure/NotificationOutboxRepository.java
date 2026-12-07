@@ -27,6 +27,26 @@ public interface NotificationOutboxRepository
 
     @Modifying
     @Query(value = """
+        UPDATE notification_outbox
+        SET status = 'CANCELLED',
+            locked_at = NULL,
+            locked_by = NULL,
+            last_error_code = 'APPOINTMENT_CANCELLED',
+            last_error_message =
+                'Appointment was cancelled or rescheduled before reminder delivery',
+            updated_at = :now
+        WHERE event_type = 'APPOINTMENT_REMINDER'
+          AND idempotency_key IN (:reminder24Key, :reminder2Key)
+          AND status IN ('PENDING', 'RETRY_SCHEDULED')
+        """, nativeQuery = true)
+    int cancelPendingAppointmentReminders(
+            @Param("reminder24Key") String reminder24Key,
+            @Param("reminder2Key") String reminder2Key,
+            @Param("now") OffsetDateTime now
+    );
+
+    @Modifying
+    @Query(value = """
         INSERT INTO notification_outbox (
             id,
             event_type,

@@ -26,6 +26,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -43,6 +45,7 @@ import com.beanstack.qure.notification.provider.EmailProvider;
 import com.beanstack.qure.notification.domain.NotificationOutbox;
 import com.beanstack.qure.notification.domain.NotificationStatus;
 import com.beanstack.qure.notification.infrastructure.NotificationOutboxRepository;
+import com.beanstack.qure.notification.service.AppointmentNotificationService;
 import com.beanstack.qure.patient.domain.PatientProfile;
 import com.beanstack.qure.patient.infrastructure.PatientProfileRepository;
 import com.beanstack.qure.scheduling.domain.DoctorWeeklySchedule;
@@ -82,6 +85,12 @@ class AppointmentManagementWorkflowTest {
     @Autowired
     private NotificationOutboxRepository notificationOutboxRepository;
 
+    @Autowired
+    private AppointmentNotificationService appointmentNotificationService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     @MockitoBean
     private EmailProvider emailProvider;
 
@@ -117,6 +126,12 @@ class AppointmentManagementWorkflowTest {
                 "appointment:booked:" + originalAppointmentId,
                 "APPOINTMENT_BOOKED",
                 "APPOINTMENT_BOOKING_CONFIRMATION"
+        );
+        enqueueReminders(
+                originalAppointmentId,
+                patient,
+                doctor.getDisplayName(),
+                originalSlot
         );
 
         JsonNode upcomingBeforeReschedule = dataOf(
@@ -160,6 +175,12 @@ class AppointmentManagementWorkflowTest {
                         rescheduledAppointment.path("startAt").asString()
                 ).toInstant()
         );
+        enqueueReminders(
+                replacementAppointmentId,
+                patient,
+                doctor.getDisplayName(),
+                replacementSlot
+        );
 
         JsonNode originalAppointment = dataOf(
                 getJson(
@@ -170,6 +191,7 @@ class AppointmentManagementWorkflowTest {
                         .andReturn()
         );
         assertEquals("CANCELLED", originalAppointment.path("status").asString());
+        assertCancelledReminders(originalAppointmentId);
 
         JsonNode upcomingAfterReschedule = dataOf(
                 getJson(
@@ -217,6 +239,7 @@ class AppointmentManagementWorkflowTest {
                 "APPOINTMENT_CANCELLED",
                 "APPOINTMENT_CANCELLATION"
         );
+        assertCancelledReminders(replacementAppointmentId);
         assertEquals(
                 "Workflow cancellation after rescheduling",
                 cancellation.path("cancellationReason").asString()
@@ -303,6 +326,52 @@ class AppointmentManagementWorkflowTest {
         assertEquals(eventType, notification.getEventType());
         assertEquals(templateKey, notification.getTemplateKey());
         assertEquals(NotificationStatus.PENDING, notification.getStatus());
+    }
+
+    private void enqueueReminders(
+            String appointmentId,
+            PatientAccount patient,
+            String doctorName,
+            OffsetDateTime appointmentStart
+    ) {
+        UUID id = UUID.fromString(appointmentId);
+        new TransactionTemplate(transactionManager).executeWithoutResult(
+                transactionStatus -> {
+                    appointmentNotificationService.appointmentReminder(
+                            id,
+                            patient.userId(),
+                            patient.email(),
+                            "Workflow Patient",
+                            doctorName,
+                            appointmentStart,
+                            "24_HOURS"
+                    );
+                    appointmentNotificationService.appointmentReminder(
+                            id,
+                            patient.userId(),
+                            patient.email(),
+                            "Workflow Patient",
+                            doctorName,
+                            appointmentStart,
+                            "2_HOURS"
+                    );
+                }
+        );
+    }
+
+    private void assertCancelledReminders(String appointmentId) {
+        assertEquals(
+                NotificationStatus.CANCELLED,
+                notificationOutboxRepository.findByIdempotencyKey(
+                        "appointment:reminder:24h:" + appointmentId
+                ).orElseThrow().getStatus()
+        );
+        assertEquals(
+                NotificationStatus.CANCELLED,
+                notificationOutboxRepository.findByIdempotencyKey(
+                        "appointment:reminder:2h:" + appointmentId
+                ).orElseThrow().getStatus()
+        );
     }
 
     private PatientAccount createPatient() throws Exception {

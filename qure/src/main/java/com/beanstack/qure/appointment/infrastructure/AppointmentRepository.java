@@ -129,5 +129,20 @@ public interface AppointmentRepository
             @Param("doctorProfileId") UUID doctorProfileId
     );
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+			SELECT a
+			FROM Appointment a
+			WHERE a.status = :status
+			AND a.startAt > :now
+			AND a.startAt <= :horizon
+			ORDER BY a.startAt ASC
+			""")
+	List<Appointment> findUpcomingAppointments(
+			@Param("status") AppointmentStatus status,
+			@Param("now") OffsetDateTime now,
+			@Param("horizon") OffsetDateTime horizon
+	);
+
    
 }

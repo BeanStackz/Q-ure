@@ -94,6 +94,8 @@ public class EmailTemplateService {
                     appointmentCancellation(payload, recipient, subject);
             case "APPOINTMENT_RESCHEDULED" ->
                     appointmentRescheduled(payload, recipient, subject);
+            case "APPOINTMENT_REMINDER" ->
+                    appointmentReminder(payload, recipient, subject);
 
             default -> throw new IllegalArgumentException(
                     "Unsupported email template: " + templateKey
@@ -210,5 +212,50 @@ public class EmailTemplateService {
     private String plainText(Object value) {
         return value == null ? "" : value.toString();
     }
+
+	private EmailMessage appointmentReminder(
+			Map<String, Object> payload,
+			String recipient,
+			String subject
+	) {
+		String patientName = plainText(payload.get("patientName"));
+		String doctorName = plainText(payload.get("doctorName"));
+		String appointmentTime = plainText(payload.get("appointmentTime"));
+		String reminderType = plainText(payload.get("reminderType"));
+
+		String html = """
+				<h2>Appointment Reminder</h2>
+				<p>Hello %s,</p>
+				<p>This is a reminder about your upcoming appointment.</p>
+				<p><strong>Doctor:</strong> %s</p>
+				<p><strong>Date and time:</strong> %s</p>
+				<p><strong>Reminder:</strong> %s</p>
+				<p>Please arrive a little early for your appointment.</p>
+				""".formatted(
+				escapeHtml(patientName),
+				escapeHtml(doctorName),
+				escapeHtml(appointmentTime),
+				escapeHtml(reminderType)
+		);
+
+		String text = """
+				Hello %s,
+
+				This is a reminder about your upcoming appointment.
+
+				Doctor: %s
+				Date and time: %s
+				Reminder: %s
+
+				Please arrive a little early.
+				""".formatted(
+				patientName,
+				doctorName,
+				appointmentTime,
+				reminderType
+		);
+
+		return new EmailMessage(recipient, subject, html, text);
+	}
 
 }

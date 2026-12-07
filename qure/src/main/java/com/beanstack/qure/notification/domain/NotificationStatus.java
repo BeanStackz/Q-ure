@@ -5,5 +5,6 @@ public enum NotificationStatus {
     PROCESSING,
     SENT,
     RETRY_SCHEDULED,
-    FAILED
+    FAILED,
+    CANCELLED
 }

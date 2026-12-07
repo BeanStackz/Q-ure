@@ -96,6 +96,54 @@ public class AppointmentNotificationService {
         );
     }
 
+    public void appointmentReminder(
+            UUID appointmentId,
+            UUID patientUserId,
+            String patientEmail,
+            String patientName,
+            String doctorName,
+            OffsetDateTime appointmentStart,
+            String reminderType
+    ) {
+        String reminderKey;
+        String reminderLabel;
+
+        switch (reminderType) {
+            case "24_HOURS" -> {
+                reminderKey = "appointment:reminder:24h:" + appointmentId;
+                reminderLabel = "24-hour reminder";
+            }
+            case "2_HOURS" -> {
+                reminderKey = "appointment:reminder:2h:" + appointmentId;
+                reminderLabel = "2-hour reminder";
+            }
+            default -> throw new IllegalArgumentException(
+                    "Unsupported appointment reminder type: " + reminderType
+            );
+        }
+
+        notificationOutboxService.enqueueEmail(
+                "APPOINTMENT_REMINDER",
+                reminderKey,
+                patientUserId,
+                patientEmail,
+                "APPOINTMENT_REMINDER",
+                "Upcoming Appointment Reminder",
+                Map.of(
+                        "patientName", patientName,
+                        "doctorName", doctorName,
+                        "appointmentTime", formatTime(appointmentStart),
+                        "reminderType", reminderLabel
+                )
+        );
+    }
+
+    public void suppressPendingReminders(UUID appointmentId) {
+        notificationOutboxService.cancelPendingAppointmentReminders(
+                appointmentId
+        );
+    }
+
     private String formatTime(OffsetDateTime dateTime) {
         return dateTime.format(DISPLAY_FORMAT);
     }

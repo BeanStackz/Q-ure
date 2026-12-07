@@ -112,6 +112,9 @@ public class AppointmentManagementService {
         );
 
         Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        appointmentNotificationService.suppressPendingReminders(
+                saved.getId()
+        );
         appointmentAuditService.recordEvent(
                 saved.getId(),
                 patientUserId,
@@ -186,6 +189,9 @@ public class AppointmentManagementService {
 		);
 
 		appointmentRepository.saveAndFlush(oldAppointment);
+		appointmentNotificationService.suppressPendingReminders(
+				oldAppointment.getId()
+		);
 
 		// Reuse the existing booking flow.
 		AppointmentBookingRequest bookingRequest =
