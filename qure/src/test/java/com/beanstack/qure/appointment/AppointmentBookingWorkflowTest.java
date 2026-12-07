@@ -39,6 +39,9 @@ import com.beanstack.qure.identity.domain.Role;
 import com.beanstack.qure.identity.domain.User;
 import com.beanstack.qure.identity.infrastructure.UserRepository;
 import com.beanstack.qure.notification.provider.EmailProvider;
+import com.beanstack.qure.notification.domain.NotificationOutbox;
+import com.beanstack.qure.notification.domain.NotificationStatus;
+import com.beanstack.qure.notification.infrastructure.NotificationOutboxRepository;
 import com.beanstack.qure.patient.domain.PatientProfile;
 import com.beanstack.qure.patient.infrastructure.PatientProfileRepository;
 import com.beanstack.qure.scheduling.domain.DoctorWeeklySchedule;
@@ -76,6 +79,9 @@ class AppointmentBookingWorkflowTest {
 
     @Autowired
     private AppointmentRepository appointmentRepository;
+
+    @Autowired
+    private NotificationOutboxRepository notificationOutboxRepository;
 
     @MockitoBean
     private EmailProvider emailProvider;
@@ -116,6 +122,21 @@ class AppointmentBookingWorkflowTest {
                 OffsetDateTime.parse(response.path("startAt").asText()).toInstant()
         );
         assertTrue(appointmentRepository.findById(appointmentId).isPresent());
+
+        NotificationOutbox notification = notificationOutboxRepository
+                .findByIdempotencyKey("appointment:booked:" + appointmentId)
+                .orElseThrow();
+        assertEquals("APPOINTMENT_BOOKED", notification.getEventType());
+        assertEquals(
+                "APPOINTMENT_BOOKING_CONFIRMATION",
+                notification.getTemplateKey()
+        );
+        assertEquals(NotificationStatus.PENDING, notification.getStatus());
+        assertEquals(patient.email(), notification.getRecipientAddress());
+        assertEquals(
+                "Workflow Patient",
+                notification.getPayload().get("patientName")
+        );
     }
 
     @Test
@@ -141,6 +162,18 @@ class AppointmentBookingWorkflowTest {
                 appointmentRepository
                         .findAllByDoctorProfileIdOrderByStartAtAsc(doctor.getId())
                         .size()
+        );
+        assertEquals(
+                1,
+                notificationOutboxRepository.countByRecipientUserId(
+                        firstPatient.userId()
+                )
+        );
+        assertEquals(
+                0,
+                notificationOutboxRepository.countByRecipientUserId(
+                        secondPatient.userId()
+                )
         );
     }
 
@@ -172,7 +205,9 @@ class AppointmentBookingWorkflowTest {
         String accessToken = login(email);
         return new PatientAccount(
                 savedProfile.getId(),
-                accessToken
+                accessToken,
+                savedUser.getId(),
+                email
         );
     }
 
@@ -283,7 +318,9 @@ class AppointmentBookingWorkflowTest {
 
     private record PatientAccount(
             UUID profileId,
-            String accessToken
+            String accessToken,
+            UUID userId,
+            String email
     ) {
     }
 }

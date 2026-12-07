@@ -1,5 +1,6 @@
 package com.beanstack.qure.notification.service;
 
+import java.util.Map;
 import org.springframework.stereotype.Service;
 
 import com.beanstack.qure.notification.provider.EmailMessage;
@@ -61,78 +62,153 @@ public class EmailTemplateService {
                 """.formatted(escapeHtml(resetUrl));
     }
 
-    private String escapeHtml(String value) {
+    private String escapeHtml(Object value) {
+        if (value == null) {
+            return "";
+        }
+
         return value
+                .toString()
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;")
-                .replace("'", "&#39;");
+                .replace("'", "&#x27;");
     }
-    
+
     public EmailMessage renderEmail(
             String templateKey,
-            java.util.Map<String, Object> payload,
+            Map<String, Object> payload,
             String recipient,
             String subject
     ) {
 
         return switch (templateKey) {
-
-            case "APPOINTMENT_BOOKING_CONFIRMATION" -> {
-
-                String patientName = escapeHtml(
-                        String.valueOf(payload.get("patientName"))
-                );
-
-                String doctorName = escapeHtml(
-                        String.valueOf(payload.get("doctorName"))
-                );
-
-                String appointmentDate = escapeHtml(
-                        String.valueOf(payload.get("appointmentStartAt"))
-                );
-
-                String html = """
-                        <!DOCTYPE html>
-                        <html>
-                        <body style="font-family:Arial,sans-serif;color:#263238">
-                            <h2>Appointment confirmed</h2>
-                            <p>Hello %s,</p>
-                            <p>Your appointment has been successfully booked.</p>
-                            <p><strong>Doctor:</strong> %s</p>
-                            <p><strong>Appointment:</strong> %s</p>
-                            <p>Please arrive a little before your scheduled time.</p>
-                        </body>
-                        </html>
-                        """.formatted(
-                        patientName,
-                        doctorName,
-                        appointmentDate
-                );
-
-                String text = """
-                        Hello %s,
-
-                        Your appointment has been successfully booked.
-
-                        Doctor: %s
-                        Appointment: %s
-
-                        Please arrive a little before your scheduled time.
-                        """.formatted(
-                        patientName,
-                        doctorName,
-                        appointmentDate
-                );
-
-                yield new EmailMessage(recipient, subject, html, text);
-            }
+            case "APPOINTMENT_BOOKING_CONFIRMATION" ->
+                    appointmentBookingConfirmation(
+                            payload,
+                            recipient,
+                            subject
+                    );
+            case "APPOINTMENT_CANCELLATION" ->
+                    appointmentCancellation(payload, recipient, subject);
+            case "APPOINTMENT_RESCHEDULED" ->
+                    appointmentRescheduled(payload, recipient, subject);
 
             default -> throw new IllegalArgumentException(
                     "Unsupported email template: " + templateKey
             );
         };
+    }
+
+    private EmailMessage appointmentBookingConfirmation(
+            Map<String, Object> payload,
+            String recipient,
+            String subject
+    ) {
+        String patientName = plainText(payload.get("patientName"));
+        String doctorName = plainText(payload.get("doctorName"));
+        String appointmentTime = plainText(payload.get("appointmentTime"));
+
+        String html = """
+                <h2>Appointment Confirmed</h2>
+                <p>Hello %s,</p>
+                <p>Your appointment has been successfully booked.</p>
+                <p><strong>Doctor:</strong> %s</p>
+                <p><strong>Date and time:</strong> %s</p>
+                <p>Please arrive a little early for your appointment.</p>
+                """.formatted(
+                escapeHtml(patientName),
+                escapeHtml(doctorName),
+                escapeHtml(appointmentTime)
+        );
+
+        String text = """
+                Hello %s,
+
+                Your appointment has been confirmed.
+
+                Doctor: %s
+                Date and time: %s
+
+                Please arrive a little early.
+                """.formatted(patientName, doctorName, appointmentTime);
+
+        return new EmailMessage(recipient, subject, html, text);
+    }
+
+    private EmailMessage appointmentCancellation(
+            Map<String, Object> payload,
+            String recipient,
+            String subject
+    ) {
+        String patientName = plainText(payload.get("patientName"));
+        String doctorName = plainText(payload.get("doctorName"));
+        String appointmentTime = plainText(payload.get("appointmentTime"));
+
+        String html = """
+                <h2>Appointment Cancelled</h2>
+                <p>Hello %s,</p>
+                <p>Your appointment has been cancelled successfully.</p>
+                <p><strong>Doctor:</strong> %s</p>
+                <p><strong>Previous appointment:</strong> %s</p>
+                """.formatted(
+                escapeHtml(patientName),
+                escapeHtml(doctorName),
+                escapeHtml(appointmentTime)
+        );
+
+        String text = """
+                Hello %s,
+
+                Your appointment has been cancelled.
+
+                Doctor: %s
+                Previous appointment: %s
+                """.formatted(patientName, doctorName, appointmentTime);
+
+        return new EmailMessage(recipient, subject, html, text);
+    }
+
+    private EmailMessage appointmentRescheduled(
+            Map<String, Object> payload,
+            String recipient,
+            String subject
+    ) {
+        String patientName = plainText(payload.get("patientName"));
+        String doctorName = plainText(payload.get("doctorName"));
+        String oldTime = plainText(payload.get("oldAppointmentTime"));
+        String newTime = plainText(payload.get("newAppointmentTime"));
+
+        String html = """
+                <h2>Appointment Rescheduled</h2>
+                <p>Hello %s,</p>
+                <p>Your appointment has been successfully rescheduled.</p>
+                <p><strong>Doctor:</strong> %s</p>
+                <p><strong>Previous time:</strong> %s</p>
+                <p><strong>New time:</strong> %s</p>
+                """.formatted(
+                escapeHtml(patientName),
+                escapeHtml(doctorName),
+                escapeHtml(oldTime),
+                escapeHtml(newTime)
+        );
+
+        String text = """
+                Hello %s,
+
+                Your appointment has been rescheduled.
+
+                Doctor: %s
+                Previous time: %s
+                New time: %s
+                """.formatted(patientName, doctorName, oldTime, newTime);
+
+        return new EmailMessage(recipient, subject, html, text);
+    }
+
+    private String plainText(Object value) {
+        return value == null ? "" : value.toString();
     }
 
 }

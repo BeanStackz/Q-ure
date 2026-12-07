@@ -40,6 +40,9 @@ import com.beanstack.qure.identity.domain.Role;
 import com.beanstack.qure.identity.domain.User;
 import com.beanstack.qure.identity.infrastructure.UserRepository;
 import com.beanstack.qure.notification.provider.EmailProvider;
+import com.beanstack.qure.notification.domain.NotificationOutbox;
+import com.beanstack.qure.notification.domain.NotificationStatus;
+import com.beanstack.qure.notification.infrastructure.NotificationOutboxRepository;
 import com.beanstack.qure.patient.domain.PatientProfile;
 import com.beanstack.qure.patient.infrastructure.PatientProfileRepository;
 import com.beanstack.qure.scheduling.domain.DoctorWeeklySchedule;
@@ -76,6 +79,9 @@ class AppointmentManagementWorkflowTest {
     @Autowired
     private DoctorWeeklyScheduleRepository weeklyScheduleRepository;
 
+    @Autowired
+    private NotificationOutboxRepository notificationOutboxRepository;
+
     @MockitoBean
     private EmailProvider emailProvider;
 
@@ -107,6 +113,11 @@ class AppointmentManagementWorkflowTest {
         String originalAppointmentId =
                 bookedAppointment.path("id").asString();
         assertEquals("SCHEDULED", bookedAppointment.path("status").asString());
+        assertNotification(
+                "appointment:booked:" + originalAppointmentId,
+                "APPOINTMENT_BOOKED",
+                "APPOINTMENT_BOOKING_CONFIRMATION"
+        );
 
         JsonNode upcomingBeforeReschedule = dataOf(
                 getJson(
@@ -133,6 +144,16 @@ class AppointmentManagementWorkflowTest {
                 rescheduledAppointment.path("id").asString();
         assertNotEquals(originalAppointmentId, replacementAppointmentId);
         assertEquals("SCHEDULED", rescheduledAppointment.path("status").asString());
+        assertNotification(
+                "appointment:rescheduled:" + replacementAppointmentId,
+                "APPOINTMENT_RESCHEDULED",
+                "APPOINTMENT_RESCHEDULED"
+        );
+        assertTrue(notificationOutboxRepository
+                .findByIdempotencyKey(
+                        "appointment:booked:" + replacementAppointmentId
+                )
+                .isEmpty());
         assertEquals(
                 replacementSlot.toInstant(),
                 OffsetDateTime.parse(
@@ -191,6 +212,11 @@ class AppointmentManagementWorkflowTest {
                         .getContentAsString()
         );
         assertEquals("CANCELLED", cancellation.path("status").asString());
+        assertNotification(
+                "appointment:cancelled:" + replacementAppointmentId,
+                "APPOINTMENT_CANCELLED",
+                "APPOINTMENT_CANCELLATION"
+        );
         assertEquals(
                 "Workflow cancellation after rescheduling",
                 cancellation.path("cancellationReason").asString()
@@ -218,6 +244,67 @@ class AppointmentManagementWorkflowTest {
         assertEquals(2, cancelledAppointments.path("content").size());
     }
 
+    @Test
+    void failedRescheduleRollsBackAppointmentAndDoesNotQueueNotification()
+            throws Exception {
+        PatientAccount patient = createPatient();
+        LocalDate date = LocalDate.now(CLINIC_ZONE).plusDays(14);
+        DoctorProfile doctor = createAvailableDoctor(date);
+        OffsetDateTime originalSlot = firstAvailableSlot(
+                patient.accessToken(),
+                doctor.getId(),
+                date
+        );
+
+        JsonNode bookedAppointment = dataOf(
+                book(patient.accessToken(), doctor.getId(), originalSlot)
+                        .andExpect(status().isOk())
+                        .andReturn()
+        );
+        String appointmentId = bookedAppointment.path("id").asString();
+
+        postJson(
+                APPOINTMENTS_PATH + "/" + appointmentId + "/reschedule",
+                patient.accessToken(),
+                new AppointmentRescheduleRequest(originalSlot.plusMinutes(5))
+        ).andExpect(status().isConflict());
+
+        JsonNode unchangedAppointment = dataOf(
+                getJson(
+                        APPOINTMENTS_PATH + "/" + appointmentId,
+                        patient.accessToken()
+                )
+                        .andExpect(status().isOk())
+                        .andReturn()
+        );
+        assertEquals("SCHEDULED", unchangedAppointment.path("status").asString());
+        assertEquals(
+                1,
+                notificationOutboxRepository.countByRecipientUserId(
+                        patient.userId()
+                )
+        );
+        assertTrue(notificationOutboxRepository
+                .findByIdempotencyKey(
+                        "appointment:rescheduled:" + appointmentId
+                )
+                .isEmpty());
+    }
+
+    private void assertNotification(
+            String idempotencyKey,
+            String eventType,
+            String templateKey
+    ) {
+        NotificationOutbox notification = notificationOutboxRepository
+                .findByIdempotencyKey(idempotencyKey)
+                .orElseThrow();
+
+        assertEquals(eventType, notification.getEventType());
+        assertEquals(templateKey, notification.getTemplateKey());
+        assertEquals(NotificationStatus.PENDING, notification.getStatus());
+    }
+
     private PatientAccount createPatient() throws Exception {
         String email = "patient-" + UUID.randomUUID() + "@example.test";
         User user = new User(
@@ -242,7 +329,7 @@ class AppointmentManagementWorkflowTest {
         );
         patientProfileRepository.save(profile);
 
-        return new PatientAccount(login(email));
+        return new PatientAccount(savedUser.getId(), email, login(email));
     }
 
     private DoctorProfile createAvailableDoctor(LocalDate date) {
@@ -407,6 +494,10 @@ class AppointmentManagementWorkflowTest {
                 .path("data");
     }
 
-    private record PatientAccount(String accessToken) {
+    private record PatientAccount(
+            UUID userId,
+            String email,
+            String accessToken
+    ) {
     }
 }

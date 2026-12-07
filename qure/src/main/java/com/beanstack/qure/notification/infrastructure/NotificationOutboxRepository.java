@@ -19,6 +19,12 @@ import java.util.UUID;
 public interface NotificationOutboxRepository
         extends JpaRepository<NotificationOutbox, UUID> {
 
+    Optional<NotificationOutbox> findByIdempotencyKey(
+            String idempotencyKey
+    );
+
+    long countByRecipientUserId(UUID recipientUserId);
+
     @Modifying
     @Query(value = """
         INSERT INTO notification_outbox (

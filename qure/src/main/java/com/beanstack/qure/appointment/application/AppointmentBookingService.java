@@ -18,6 +18,7 @@ import com.beanstack.qure.identity.infrastructure.UserRepository;
 
 import com.beanstack.qure.patient.domain.PatientProfile;
 import com.beanstack.qure.patient.infrastructure.PatientProfileRepository;
+import com.beanstack.qure.notification.service.AppointmentNotificationService;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +45,7 @@ public class AppointmentBookingService {
     private final DoctorBookingLockService doctorBookingLockService;
     private final DoctorAvailabilityService doctorAvailabilityService;
     private final AppointmentAuditService appointmentAuditService;
+    private final AppointmentNotificationService appointmentNotificationService;
     private final ZoneId clinicZoneId;
 
     public AppointmentBookingService(
@@ -53,6 +55,7 @@ public class AppointmentBookingService {
             PatientProfileRepository patientProfileRepository,
             DoctorBookingLockService doctorBookingLockService,
             DoctorAvailabilityService doctorAvailabilityService,
+            AppointmentNotificationService appointmentNotificationService,
             ZoneId clinicZoneId
     ) {
         this.appointmentRepository = appointmentRepository;
@@ -61,6 +64,7 @@ public class AppointmentBookingService {
         this.patientProfileRepository = patientProfileRepository;
         this.doctorBookingLockService = doctorBookingLockService;
         this.doctorAvailabilityService = doctorAvailabilityService;
+        this.appointmentNotificationService = appointmentNotificationService;
         this.clinicZoneId = clinicZoneId;
     }
 
@@ -68,6 +72,14 @@ public class AppointmentBookingService {
     public AppointmentResponse bookAppointment(
             UUID patientUserId,
             AppointmentBookingRequest request
+    ) {
+        return bookAppointmentInternal(patientUserId, request, true);
+    }
+
+    AppointmentResponse bookAppointmentInternal(
+            UUID patientUserId,
+            AppointmentBookingRequest request,
+            boolean sendConfirmation
     ) {
         // 1. Validate the patient's identity account.
         User patientUser = userRepository.findById(patientUserId)
@@ -163,6 +175,18 @@ public class AppointmentBookingService {
                 null,
                 OffsetDateTime.now(clinicZoneId)
         );
+
+        if (sendConfirmation) {
+            appointmentNotificationService.bookingConfirmation(
+                    savedAppointment.getId(),
+                    patientUser.getId(),
+                    patientUser.getEmail(),
+                    patientProfile.getFirstName() + " "
+                            + patientProfile.getLastName(),
+                    doctorProfile.getDisplayName(),
+                    savedAppointment.getStartAt()
+            );
+        }
 
         return toResponse(savedAppointment);
     }
