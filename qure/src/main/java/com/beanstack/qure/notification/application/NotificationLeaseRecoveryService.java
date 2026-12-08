@@ -4,6 +4,7 @@ package com.beanstack.qure.notification.application;
 import com.beanstack.qure.notification.config.NotificationProperties;
 import com.beanstack.qure.notification.domain.NotificationDeliveryAttempt;
 import com.beanstack.qure.notification.domain.NotificationOutbox;
+import com.beanstack.qure.notification.domain.NotificationStatus;
 import com.beanstack.qure.notification.infrastructure.NotificationDeliveryAttemptRepository;
 import com.beanstack.qure.notification.infrastructure.NotificationOutboxRepository;
 
@@ -16,6 +17,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +37,7 @@ public class NotificationLeaseRecoveryService {
     private final NotificationDeliveryAttemptRepository attemptRepository;
     private final NotificationRetryPolicy retryPolicy;
     private final NotificationProperties properties;
+    private final NotificationMetrics metrics;
 
     @Scheduled(
             fixedDelayString =
@@ -43,31 +46,63 @@ public class NotificationLeaseRecoveryService {
     @Transactional
     public void recoverExpiredJobs() {
 
+        long startedAt = System.nanoTime();
+
         OffsetDateTime now = OffsetDateTime.now();
 
         OffsetDateTime cutoff = now.minusMinutes(
                 properties.leaseTimeoutMinutes()
         );
 
-        List<UUID> expiredIds =
-                outboxRepository.findExpiredProcessingIds(
-                        cutoff,
-                        properties.batchSize()
+        try {
+            List<UUID> expiredIds =
+                    outboxRepository.findExpiredProcessingIds(
+                            cutoff,
+                            properties.batchSize()
+                    );
+
+            metrics.expiredLeases(expiredIds.size());
+
+            int recovered = 0;
+
+            for (UUID notificationId : expiredIds) {
+                RecoveryOutcome outcome = recover(notificationId, now);
+
+                switch (outcome) {
+                    case RECOVERED -> {
+                        recovered++;
+                        metrics.recoveredLease();
+                    }
+                    case EXHAUSTED -> {
+                        recovered++;
+                        metrics.recoveredLease();
+                        metrics.exhaustedJob();
+                    }
+                    case INVESTIGATION_REQUIRED -> {
+                        recovered++;
+                        metrics.recoveryError();
+                    }
+                    case SKIPPED -> {
+                        // The notification no longer requires recovery.
+                    }
+                }
+            }
+
+            if (recovered > 0) {
+                log.info(
+                        "Processed {} of {} expired notification jobs",
+                        recovered,
+                        expiredIds.size()
                 );
-
-        for (UUID notificationId : expiredIds) {
-            recover(notificationId, now);
-        }
-
-        if (!expiredIds.isEmpty()) {
-            log.info(
-                    "Recovered {} expired notification jobs",
-                    expiredIds.size()
+            }
+        } finally {
+            metrics.recoveryFinished(
+                    Duration.ofNanos(System.nanoTime() - startedAt)
             );
         }
     }
 
-    private void recover(
+    private RecoveryOutcome recover(
             UUID notificationId,
             OffsetDateTime now
     ) {
@@ -77,68 +112,80 @@ public class NotificationLeaseRecoveryService {
                 .orElse(null);
 
         if (notification == null) {
-            return;
+            return RecoveryOutcome.SKIPPED;
         }
 
-        if (notification.getStatus().name().equals("PROCESSING")
-                && notification.getLockedAt() != null
-                && !notification.getLockedAt().isAfter(
-                        now.minusMinutes(properties.leaseTimeoutMinutes())
-                )) {
+        OffsetDateTime cutoff = now.minusMinutes(
+                properties.leaseTimeoutMinutes()
+        );
 
-            List<NotificationDeliveryAttempt> attempts =
-                    attemptRepository.findAttemptsForNotificationUpdate(
-                            notificationId,
-                            PageRequest.of(0, 1)
-                    );
+        if (notification.getStatus() != NotificationStatus.PROCESSING
+                || notification.getLockedAt() == null
+                || notification.getLockedAt().isAfter(cutoff)) {
+            return RecoveryOutcome.SKIPPED;
+        }
 
-            if (attempts.isEmpty()) {
-                log.error(
-                        "Expired notification has no delivery attempt: {}",
-                        notificationId
+        List<NotificationDeliveryAttempt> attempts =
+                attemptRepository.findAttemptsForNotificationUpdate(
+                        notificationId,
+                        PageRequest.of(0, 1)
                 );
 
-                notification.markAsFailed(
-                        "MISSING_DELIVERY_ATTEMPT",
-                        "Processing notification has no corresponding attempt",
-                        now
-                );
+        if (attempts.isEmpty()) {
+            log.error(
+                    "Expired notification has no delivery attempt: {}",
+                    notificationId
+            );
 
-                return;
-            }
-
-            NotificationDeliveryAttempt attempt = attempts.get(0);
-
-            attempt.markAsFailed(
-                    ERROR_CODE,
-                    "Worker did not complete before its processing lease expired",
+            notification.markAsFailed(
+                    "MISSING_DELIVERY_ATTEMPT",
+                    "Processing notification has no corresponding attempt",
                     now
             );
 
-            if (notification.getTotalAttempts()
-                    < notification.getMaxAttempts()) {
-
-                OffsetDateTime nextAttemptAt = now.plus(
-                        retryPolicy.calculateDelay(
-                                notification.getTotalAttempts()
-                        )
-                );
-
-                notification.scheduleRetry(
-                        nextAttemptAt,
-                        ERROR_CODE,
-                        "Worker lease expired",
-                        now
-                );
-
-            } else {
-
-                notification.markAsFailed(
-                        ERROR_CODE,
-                        "Maximum attempts exhausted after worker lease expiry",
-                        now
-                );
-            }
+            return RecoveryOutcome.INVESTIGATION_REQUIRED;
         }
+
+        NotificationDeliveryAttempt attempt = attempts.get(0);
+
+        attempt.markAsFailed(
+                ERROR_CODE,
+                "Worker did not complete before its processing lease expired",
+                now
+        );
+
+        if (notification.getTotalAttempts()
+                < notification.getMaxAttempts()) {
+
+            OffsetDateTime nextAttemptAt = now.plus(
+                    retryPolicy.calculateDelay(
+                            notification.getTotalAttempts()
+                    )
+            );
+
+            notification.scheduleRetry(
+                    nextAttemptAt,
+                    ERROR_CODE,
+                    "Worker lease expired",
+                    now
+            );
+
+            return RecoveryOutcome.RECOVERED;
+        }
+
+        notification.markAsFailed(
+                ERROR_CODE,
+                "Maximum attempts exhausted after worker lease expiry",
+                now
+        );
+
+        return RecoveryOutcome.EXHAUSTED;
+    }
+
+    private enum RecoveryOutcome {
+        RECOVERED,
+        EXHAUSTED,
+        INVESTIGATION_REQUIRED,
+        SKIPPED
     }
 }

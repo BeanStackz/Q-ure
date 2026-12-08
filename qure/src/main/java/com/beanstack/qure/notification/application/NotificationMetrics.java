@@ -23,6 +23,13 @@ public class NotificationMetrics {
     private final Counter unexpectedErrors;
     private final Counter persistenceErrors;
 
+    private final Counter expiredLeases;
+    private final Counter recoveredLeases;
+    private final Counter exhaustedJobs;
+    private final Counter recoveryErrors;
+
+    private final Timer recoveryDuration;
+
     private final Timer deliveryDuration;
 
     private final AtomicInteger activeDeliveries = new AtomicInteger(0);
@@ -89,6 +96,36 @@ public class NotificationMetrics {
                 .description("Notification delivery processing duration")
                 .register(registry);
 
+        this.expiredLeases = Counter.builder(
+                        "qure.notification.lease.expired"
+                )
+                .description("Expired notification processing leases detected")
+                .register(registry);
+
+        this.recoveredLeases = Counter.builder(
+                        "qure.notification.lease.recovered"
+                )
+                .description("Expired notification jobs successfully recovered")
+                .register(registry);
+
+        this.exhaustedJobs = Counter.builder(
+                        "qure.notification.jobs.exhausted"
+                )
+                .description("Notifications that exhausted their delivery attempts")
+                .register(registry);
+
+        this.recoveryErrors = Counter.builder(
+                        "qure.notification.lease.recovery.errors"
+                )
+                .description("Notification lease recovery errors")
+                .register(registry);
+
+        this.recoveryDuration = Timer.builder(
+                        "qure.notification.lease.recovery.duration"
+                )
+                .description("Time spent recovering expired notification jobs")
+                .register(registry);
+
         registry.gauge(
                 "qure.notification.worker.active",
                 activeDeliveries
@@ -135,5 +172,27 @@ public class NotificationMetrics {
     public void deliveryFinished(Duration duration) {
         deliveryDuration.record(duration);
         activeDeliveries.decrementAndGet();
+    }
+
+    public void expiredLeases(int count) {
+        if (count > 0) {
+            expiredLeases.increment(count);
+        }
+    }
+
+    public void recoveredLease() {
+        recoveredLeases.increment();
+    }
+
+    public void exhaustedJob() {
+        exhaustedJobs.increment();
+    }
+
+    public void recoveryError() {
+        recoveryErrors.increment();
+    }
+
+    public void recoveryFinished(Duration duration) {
+        recoveryDuration.record(duration);
     }
 }

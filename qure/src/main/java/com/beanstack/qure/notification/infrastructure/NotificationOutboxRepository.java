@@ -2,6 +2,7 @@
 package com.beanstack.qure.notification.infrastructure;
 
 import com.beanstack.qure.notification.domain.NotificationOutbox;
+import com.beanstack.qure.notification.domain.NotificationStatus;
 
 import jakarta.persistence.LockModeType;
 
@@ -140,5 +141,20 @@ public interface NotificationOutboxRepository
             @Param("cutoff") OffsetDateTime cutoff,
             @Param("batchSize") int batchSize
     );
+
+    long countByStatus(NotificationStatus status);
+
+    long countByStatusAndLockedAtBefore(
+            NotificationStatus status,
+            OffsetDateTime cutoff
+    );
+
+    @Query(value = """
+        SELECT COUNT(*)
+        FROM notification_outbox
+        WHERE status = 'FAILED'
+        AND total_attempts >= max_attempts
+        """, nativeQuery = true)
+    long countExhaustedFailedNotifications();
 
 }
