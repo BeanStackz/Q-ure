@@ -168,5 +168,27 @@ public class NotificationOutbox {
                 && claimToken.equals(lockedBy);
     }
 
+    public void manuallyRetry(OffsetDateTime now) {
+
+        if (this.status != NotificationStatus.FAILED) {
+            throw new IllegalStateException(
+                    "Only failed notifications can be manually retried"
+            );
+        }
+
+        // If automatic attempts were exhausted, grant one additional attempt.
+        if (this.totalAttempts >= this.maxAttempts) {
+            this.maxAttempts = this.totalAttempts + 1;
+        }
+
+        this.status = NotificationStatus.PENDING;
+        this.nextAttemptAt = now;
+
+        this.lockedAt = null;
+        this.lockedBy = null;
+
+        this.updatedAt = now;
+    }
+
     
 }

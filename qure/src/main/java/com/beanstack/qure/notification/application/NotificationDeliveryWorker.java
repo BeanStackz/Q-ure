@@ -14,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executor;
@@ -37,6 +38,7 @@ public class NotificationDeliveryWorker {
     private final EmailTemplateService templateService;
     private final NotificationProperties properties;
     private final Executor notificationExecutor;
+    private final NotificationMetrics metrics;
 
     private final Semaphore availableSlots;
     private final String workerId = UUID.randomUUID().toString();
@@ -49,7 +51,8 @@ public class NotificationDeliveryWorker {
             EmailService emailService,
             EmailTemplateService templateService,
             NotificationProperties properties,
-            @Qualifier("notificationExecutor") Executor notificationExecutor
+            @Qualifier("notificationExecutor") Executor notificationExecutor,
+            NotificationMetrics metrics
     ) {
         this.claimService = claimService;
         this.resultService = resultService;
@@ -59,6 +62,7 @@ public class NotificationDeliveryWorker {
         this.templateService = templateService;
         this.properties = properties;
         this.notificationExecutor = notificationExecutor;
+        this.metrics = metrics;
 
         this.availableSlots = new Semaphore(
                 properties.maxConcurrentJobs()
@@ -93,6 +97,8 @@ public class NotificationDeliveryWorker {
         } catch (Exception exception) {
 
             availableSlots.release(acquiredSlots);
+            metrics.claimError();
+
 
             log.error("Unable to claim notification jobs", exception);
 
@@ -115,6 +121,8 @@ public class NotificationDeliveryWorker {
 
                 availableSlots.release();
 
+                metrics.rejectedJob();
+
                 log.error(
                         "Notification worker rejected job {}",
                         notification.notificationId(),
@@ -129,25 +137,33 @@ public class NotificationDeliveryWorker {
 
     private void deliver(ClaimedEmailNotification notification) {
 
+        long startedAt = System.nanoTime();
+        metrics.deliveryStarted();
+
         try {
-            if ("APPOINTMENT_REMINDER".equals(notification.templateKey())
-                    && !reminderValidationService.isReminderValid(
-                            notification.payload()
-                    )) {
-                resultService.markAsCancelled(
-                        notification.notificationId(),
-                        notification.attemptId(),
-                        notification.claimToken(),
-                        "APPOINTMENT_NO_LONGER_VALID",
-                        "Appointment was cancelled, rescheduled, or no longer exists"
+            if ("APPOINTMENT_REMINDER".equals(notification.templateKey())) {
+                boolean valid = reminderValidationService.isReminderValid(
+                        notification.payload()
                 );
 
-                log.info(
-                        "Skipped stale appointment reminder. Notification ID={}",
-                        notification.notificationId()
-                );
+                if (!valid) {
+                    resultService.markAsCancelled(
+                            notification.notificationId(),
+                            notification.attemptId(),
+                            notification.claimToken(),
+                            "APPOINTMENT_NO_LONGER_VALID",
+                            "Appointment was cancelled, rescheduled, or no longer exists"
+                    );
 
-                return;
+                    metrics.deliveryCancelled();
+
+                    log.info(
+                            "Skipped stale appointment reminder. Notification ID={}",
+                            notification.notificationId()
+                    );
+
+                    return;
+                }
             }
 
             EmailMessage message;
@@ -167,6 +183,7 @@ public class NotificationDeliveryWorker {
                         safeErrorMessage(templateException),
                         false
                 );
+                metrics.deliveryFailed(false);
 
                 return;
             }
@@ -175,14 +192,18 @@ public class NotificationDeliveryWorker {
             try {
                 providerMessageId = emailService.sendEmail(message);
             } catch (Exception providerException) {
+                boolean retryable =
+                        failureClassifier.isRetryable(providerException);
+
                 resultService.handleFailure(
                         notification.notificationId(),
                         notification.attemptId(),
                         notification.claimToken(),
                         failureClassifier.errorCode(providerException),
                         safeErrorMessage(providerException),
-                        failureClassifier.isRetryable(providerException)
+                        retryable
                 );
+                metrics.deliveryFailed(retryable);
 
                 return;
             }
@@ -194,7 +215,10 @@ public class NotificationDeliveryWorker {
                         notification.claimToken(),
                         providerMessageId
                 );
+                metrics.deliverySent();
             } catch (Exception persistenceException) {
+                metrics.persistenceError();
+
                 log.error(
                         "Provider accepted email but result persistence failed. ID={}",
                         notification.notificationId(),
@@ -203,6 +227,8 @@ public class NotificationDeliveryWorker {
             }
 
         } catch (Exception exception) {
+            metrics.unexpectedError();
+
             log.error(
                     "Unexpected notification worker failure. ID={}",
                     notification.notificationId(),
@@ -210,7 +236,13 @@ public class NotificationDeliveryWorker {
             );
 
         } finally {
-            availableSlots.release();
+            try {
+                metrics.deliveryFinished(
+                        Duration.ofNanos(System.nanoTime() - startedAt)
+                );
+            } finally {
+                availableSlots.release();
+            }
         }
     }
 

@@ -91,6 +91,11 @@ public class SecurityConfig {
 
                 .requestMatchers("/api/v1/admin/**")
                     .hasRole("ADMIN")
+                .requestMatchers(
+                        "/actuator/metrics",
+                        "/actuator/metrics/**"
+                )
+                .hasRole("ADMIN")
 
                 .anyRequest().access((authentication, context) -> {
 

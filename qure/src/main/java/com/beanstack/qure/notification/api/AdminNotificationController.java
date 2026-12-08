@@ -7,6 +7,7 @@ import com.beanstack.qure.notification.api.dto.NotificationDetailResponse;
 import com.beanstack.qure.notification.api.dto.NotificationSummaryResponse;
 
 import com.beanstack.qure.notification.application.NotificationHistoryService;
+import com.beanstack.qure.notification.application.NotificationManualRetryService;
 import com.beanstack.qure.notification.domain.NotificationStatus;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,7 +28,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,6 +42,7 @@ import java.util.UUID;
 public class AdminNotificationController {
 
     private final NotificationHistoryService historyService;
+    private final NotificationManualRetryService manualRetryService;
 
     @GetMapping
     @Operation(summary = "Search notification history")
@@ -153,6 +154,25 @@ public class AdminNotificationController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         "Failed notifications retrieved successfully",
+                        result
+                )
+        );
+    }
+
+    @PostMapping("/{notificationId}/retry")
+    @Operation(summary = "Manually retry a failed notification")
+    public ResponseEntity<ApiResponse<NotificationDetailResponse>> retry(
+            @PathVariable UUID notificationId
+    ) {
+
+        manualRetryService.retry(notificationId);
+
+        NotificationDetailResponse result =
+                historyService.getDetails(notificationId);
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Notification queued for manual retry",
                         result
                 )
         );
