@@ -27,4 +27,9 @@ public interface NotificationDeliveryAttemptRepository
                 @Param("notificationId") UUID notificationId,
                 Pageable pageable
         );
+
+        List<NotificationDeliveryAttempt>
+        findAllByNotificationIdOrderByAttemptNumberDesc(
+                UUID notificationId
+        );
 }

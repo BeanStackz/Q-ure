@@ -6,6 +6,7 @@ import com.beanstack.qure.notification.domain.NotificationOutbox;
 import jakarta.persistence.LockModeType;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,7 +18,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface NotificationOutboxRepository
-        extends JpaRepository<NotificationOutbox, UUID> {
+        extends JpaRepository<NotificationOutbox, UUID>,
+        JpaSpecificationExecutor<NotificationOutbox> {
 
     Optional<NotificationOutbox> findByIdempotencyKey(
             String idempotencyKey
@@ -138,6 +140,5 @@ public interface NotificationOutboxRepository
             @Param("cutoff") OffsetDateTime cutoff,
             @Param("batchSize") int batchSize
     );
-
 
 }
