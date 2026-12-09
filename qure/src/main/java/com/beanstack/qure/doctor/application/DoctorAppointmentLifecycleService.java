@@ -8,6 +8,8 @@ import com.beanstack.qure.audit.application.AppointmentAuditService;
 import com.beanstack.qure.audit.domain.AppointmentAuditEventType;
 import com.beanstack.qure.appointment.exception.AppointmentNotFoundException;
 import com.beanstack.qure.common.exception.AppointmentStatusTransitionException;
+import com.beanstack.qure.consultation.domain.Consultation;
+import com.beanstack.qure.consultation.infrastructure.ConsultationRepository;
 import com.beanstack.qure.doctor.exception.DoctorAccountNotFoundException;
 import com.beanstack.qure.doctor.exception.DoctorProfileNotFoundException;
 import com.beanstack.qure.doctor.exception.InvalidDoctorAccountException;
@@ -40,6 +42,8 @@ public class DoctorAppointmentLifecycleService {
     private final long noShowGraceMinutes;
     private final AppointmentAuditService appointmentAuditService;
     private final QueueEntryService queueEntryService;
+    private final ConsultationRepository consultationRepository;
+
 
     public DoctorAppointmentLifecycleService(
             AppointmentRepository appointmentRepository,
@@ -50,6 +54,7 @@ public class DoctorAppointmentLifecycleService {
             @Value("${app.appointment.no-show-grace-minutes:15}")
             long noShowGraceMinutes,
             QueueEntryService queueEntryService,
+            ConsultationRepository consultationRepository,
             AppointmentAuditService appointmentAuditService
     ) {
         this.appointmentRepository = appointmentRepository;
@@ -60,6 +65,7 @@ public class DoctorAppointmentLifecycleService {
         this.noShowGraceMinutes = noShowGraceMinutes;
         this.appointmentAuditService = appointmentAuditService;
         this.queueEntryService = queueEntryService;
+        this.consultationRepository = consultationRepository;
     }
 
     @Transactional
@@ -95,65 +101,98 @@ public class DoctorAppointmentLifecycleService {
         );
     }
 
-    @Transactional
-    public void startConsultation(UUID doctorUserId, UUID appointmentId) {
+    
+	@Transactional
+	public void startConsultation(UUID doctorUserId, UUID appointmentId) {
 
-        Appointment appointment =
-                getLockedAppointment(doctorUserId, appointmentId);
+		Appointment appointment =
+				getLockedAppointment(doctorUserId, appointmentId);
 
-        try {
-            appointment.startConsultation();
-        } catch (IllegalStateException ex) {
-            throw new AppointmentStatusTransitionException(ex.getMessage());
-        }
+		if (consultationRepository.existsByAppointmentId(appointmentId)) {
+			throw new AppointmentStatusTransitionException(
+					"A consultation already exists for this appointment"
+			);
+		}
 
-        appointmentRepository.saveAndFlush(appointment);
-        queueEntryService.startConsultationForAppointment(
-                appointment.getId(),
-                OffsetDateTime.now(clinicZoneId)
-        );
+		OffsetDateTime now = OffsetDateTime.now(clinicZoneId);
 
-        appointmentAuditService.recordEvent(
-                appointment.getId(),
-                doctorUserId,
-                AppointmentAuditEventType.CONSULTATION_STARTED,
-                AppointmentStatus.CHECKED_IN,
-                AppointmentStatus.IN_PROGRESS,
-                null,
-                null,
-                OffsetDateTime.now(clinicZoneId)
-        );
-    }
+		try {
+			appointment.startConsultation();
+		} catch (IllegalStateException ex) {
+			throw new AppointmentStatusTransitionException(ex.getMessage());
+		}
 
-    @Transactional
-    public void completeConsultation(UUID doctorUserId, UUID appointmentId) {
+		appointmentRepository.saveAndFlush(appointment);
 
-        Appointment appointment =
-                getLockedAppointment(doctorUserId, appointmentId);
+		Consultation consultation = new Consultation(
+				appointment.getId(),
+				appointment.getPatientProfileId(),
+				appointment.getDoctorProfileId(),
+				now.toInstant()
+		);
 
-        try {
-            appointment.complete();
-        } catch (IllegalStateException ex) {
-            throw new AppointmentStatusTransitionException(ex.getMessage());
-        }
+		consultationRepository.saveAndFlush(consultation);
 
-        appointmentRepository.saveAndFlush(appointment);
-        queueEntryService.completeConsultationForAppointment(
-                appointment.getId(),
-                OffsetDateTime.now(clinicZoneId)
-        );
+		queueEntryService.startConsultationForAppointment(
+				appointment.getId(),
+				now
+		);
 
-        appointmentAuditService.recordEvent(
-                appointment.getId(),
-                doctorUserId,
-                AppointmentAuditEventType.COMPLETED,
-                AppointmentStatus.IN_PROGRESS,
-                AppointmentStatus.COMPLETED,
-                null,
-                null,
-                OffsetDateTime.now(clinicZoneId)
-        );
-    }
+		appointmentAuditService.recordEvent(
+				appointment.getId(),
+				doctorUserId,
+				AppointmentAuditEventType.CONSULTATION_STARTED,
+				AppointmentStatus.CHECKED_IN,
+				AppointmentStatus.IN_PROGRESS,
+				null,
+				null,
+				now
+		);
+	}
+
+
+    
+	@Transactional
+	public void completeConsultation(UUID doctorUserId, UUID appointmentId) {
+
+		Appointment appointment =
+				getLockedAppointment(doctorUserId, appointmentId);
+
+		Consultation consultation = consultationRepository
+				.findByAppointmentIdForUpdate(appointmentId)
+				.orElseThrow(() -> new AppointmentStatusTransitionException(
+						"Consultation record not found for this appointment"
+				));
+
+		OffsetDateTime now = OffsetDateTime.now(clinicZoneId);
+
+		try {
+			appointment.complete();
+			consultation.complete(now.toInstant());
+		} catch (IllegalStateException | IllegalArgumentException ex) {
+			throw new AppointmentStatusTransitionException(ex.getMessage());
+		}
+
+		appointmentRepository.saveAndFlush(appointment);
+		consultationRepository.saveAndFlush(consultation);
+
+		queueEntryService.completeConsultationForAppointment(
+				appointment.getId(),
+				now
+		);
+
+		appointmentAuditService.recordEvent(
+				appointment.getId(),
+				doctorUserId,
+				AppointmentAuditEventType.COMPLETED,
+				AppointmentStatus.IN_PROGRESS,
+				AppointmentStatus.COMPLETED,
+				null,
+				null,
+				now
+		);
+	}
+
 
     @Transactional
     public void markNoShow(UUID doctorUserId, UUID appointmentId) {
