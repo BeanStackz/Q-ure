@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
@@ -30,6 +31,12 @@ import tools.jackson.databind.ObjectMapper;
 
 import com.beanstack.qure.appointment.domain.Appointment;
 import com.beanstack.qure.appointment.infrastructure.AppointmentRepository;
+import com.beanstack.qure.consultation.api.dto.ClinicalNoteRequest;
+import com.beanstack.qure.consultation.api.dto.ConsultationDiagnosisRequest;
+import com.beanstack.qure.consultation.domain.Consultation;
+import com.beanstack.qure.consultation.domain.ConsultationStatus;
+import com.beanstack.qure.consultation.domain.DiagnosisType;
+import com.beanstack.qure.consultation.infrastructure.ConsultationRepository;
 import com.beanstack.qure.doctor.domain.DoctorProfile;
 import com.beanstack.qure.doctor.infrastructure.DoctorProfileRepository;
 import com.beanstack.qure.identity.api.dto.LoginRequest;
@@ -72,6 +79,9 @@ class DoctorVisitQueueWorkflowTest {
 
     @Autowired
     private AppointmentRepository appointmentRepository;
+
+    @Autowired
+    private ConsultationRepository consultationRepository;
 
     @MockitoBean
     private EmailProvider emailProvider;
@@ -148,6 +158,77 @@ class DoctorVisitQueueWorkflowTest {
                 appointmentId,
                 currentPatient.path("appointmentId").asString()
         );
+        Consultation consultation = consultationRepository
+                .findByAppointmentId(UUID.fromString(appointmentId))
+                .orElseThrow();
+        assertEquals(
+                ConsultationStatus.IN_PROGRESS,
+                consultation.getStatus()
+        );
+
+        String consultationPath = "/api/v1/doctors/me/consultations/"
+                + consultation.getId();
+        mockMvc.perform(
+                        put(consultationPath + "/clinical-note")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + doctor.accessToken()
+                                )
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsBytes(
+                                        new ClinicalNoteRequest(
+                                                "Persistent cough",
+                                                "Cough for three days",
+                                                "Lungs clear",
+                                                "Likely viral infection",
+                                                "Rest and fluids",
+                                                "Return if symptoms worsen"
+                                        )
+                                ))
+                )
+                .andExpect(status().isOk());
+
+        mockMvc.perform(
+                        post(consultationPath + "/diagnoses")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + doctor.accessToken()
+                                )
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsBytes(
+                                        new ConsultationDiagnosisRequest(
+                                                "Acute upper respiratory infection",
+                                                null,
+                                                null,
+                                                DiagnosisType.PRIMARY,
+                                                "Symptoms consistent with viral URI"
+                                        )
+                                ))
+                )
+                .andExpect(status().isOk());
+
+        JsonNode clinicalRecords = dataOf(
+                getJson(
+                        consultationPath + "/clinical-records",
+                        doctor.accessToken()
+                )
+                        .andExpect(status().isOk())
+                        .andReturn()
+        );
+        assertEquals(
+                "Persistent cough",
+                clinicalRecords.path("clinicalNote")
+                        .path("chiefComplaint")
+                        .asString()
+        );
+        assertEquals(1, clinicalRecords.path("diagnoses").size());
+        assertEquals(
+                "Acute upper respiratory infection",
+                clinicalRecords.path("diagnoses")
+                        .get(0)
+                        .path("diagnosisName")
+                        .asString()
+        );
 
         mockMvc.perform(
                         patch(appointmentPath + "/complete")
@@ -157,6 +238,33 @@ class DoctorVisitQueueWorkflowTest {
                                 )
                 )
                 .andExpect(status().isNoContent());
+        assertEquals(
+                ConsultationStatus.COMPLETED,
+                consultationRepository
+                        .findByAppointmentId(UUID.fromString(appointmentId))
+                        .orElseThrow()
+                        .getStatus()
+        );
+
+        mockMvc.perform(
+                        put(consultationPath + "/clinical-note")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + doctor.accessToken()
+                                )
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsBytes(
+                                        new ClinicalNoteRequest(
+                                                "Updated complaint",
+                                                null,
+                                                null,
+                                                null,
+                                                null,
+                                                null
+                                        )
+                                ))
+                )
+                .andExpect(status().isConflict());
 
         JsonNode queueEntry = dataOf(
                 getJson(

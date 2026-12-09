@@ -41,4 +41,13 @@ public interface ConsultationRepository
             UUID doctorProfileId,
             Pageable pageable
     );
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+		SELECT c
+		FROM Consultation c
+		WHERE c.id = :consultationId
+	""")
+	Optional<Consultation> findByIdForUpdate(
+			@Param("consultationId") UUID consultationId
+	);
 }
