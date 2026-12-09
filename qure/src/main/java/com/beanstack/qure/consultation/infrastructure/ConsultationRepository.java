@@ -2,6 +2,7 @@
 package com.beanstack.qure.consultation.infrastructure;
 
 import com.beanstack.qure.consultation.domain.Consultation;
+import com.beanstack.qure.consultation.domain.ConsultationStatus;
 
 import jakarta.persistence.LockModeType;
 
@@ -49,6 +50,19 @@ public interface ConsultationRepository
 	""")
 	Optional<Consultation> findByIdForUpdate(
 			@Param("consultationId") UUID consultationId
+	);
+
+
+	Page<Consultation> findByPatientProfileIdAndStatusOrderByStartedAtDesc(
+			UUID patientProfileId,
+			ConsultationStatus status,
+			Pageable pageable
+	);
+
+	Optional<Consultation> findByIdAndPatientProfileIdAndStatus(
+			UUID consultationId,
+			UUID patientProfileId,
+			ConsultationStatus status
 	);
 
 	
