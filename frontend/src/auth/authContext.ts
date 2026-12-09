@@ -9,6 +9,8 @@ export type AuthContextValue = {
   signOutEverywhere: () => Promise<void>
   clearSession: () => void
   authenticatedPost: <T>(path: string, body: unknown) => Promise<T>
+  authenticatedGet: <T>(path: string) => Promise<T>
+  authenticatedPut: <T>(path: string, body: unknown) => Promise<T>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

@@ -24,13 +24,11 @@
 }
 
 html {
-  min-width: 320px;
   scroll-behavior: smooth;
   scroll-padding-top: 92px;
 }
 
 body {
-  min-width: 320px;
   margin: 0;
 }
 

@@ -10,8 +10,10 @@ import {
   AuthApiError,
   clearAuthSession,
   createSession,
+  getWithAccessToken,
   loadAuthSession,
   postWithAccessToken,
+  putWithAccessToken,
   refreshAuthSession,
   revokeSession,
   saveAuthSession,
@@ -79,8 +81,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [updateSession],
   )
 
-  const authenticatedPost = useCallback(
-    async <T,>(path: string, body: unknown): Promise<T> => {
+  const withFreshAccessToken = useCallback(
+    async <T,>(request: (accessToken: string) => Promise<T>): Promise<T> => {
       let activeSession = sessionRef.current
       if (!activeSession) {
         throw new Error('Please sign in again to continue.')
@@ -91,24 +93,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        return await postWithAccessToken<T>(
-          path,
-          body,
-          activeSession.accessToken,
-        )
+        return await request(activeSession.accessToken)
       } catch (error) {
         if (!(error instanceof AuthApiError) || error.status !== 401) {
           throw error
         }
         const renewedSession = await refresh()
-        return postWithAccessToken<T>(
-          path,
-          body,
-          renewedSession.accessToken,
-        )
+        return request(renewedSession.accessToken)
       }
     },
     [refresh],
+  )
+
+  const authenticatedPost = useCallback(
+    <T,>(path: string, body: unknown) =>
+      withFreshAccessToken<T>((accessToken) =>
+        postWithAccessToken<T>(path, body, accessToken),
+      ),
+    [withFreshAccessToken],
+  )
+
+  const authenticatedGet = useCallback(
+    <T,>(path: string) =>
+      withFreshAccessToken<T>((accessToken) =>
+        getWithAccessToken<T>(path, accessToken),
+      ),
+    [withFreshAccessToken],
+  )
+
+  const authenticatedPut = useCallback(
+    <T,>(path: string, body: unknown) =>
+      withFreshAccessToken<T>((accessToken) =>
+        putWithAccessToken<T>(path, body, accessToken),
+      ),
+    [withFreshAccessToken],
   )
 
   const signOut = useCallback(async () => {
@@ -150,6 +168,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOutEverywhere,
         clearSession,
         authenticatedPost,
+        authenticatedGet,
+        authenticatedPut,
       }}
     >
       {children}

@@ -1,9 +1,21 @@
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom'
 import AccountPage from './AccountPage'
 import AuthPage from './AuthPage'
 import HomePage from './HomePage'
+import PatientProfilePage from './PatientProfilePage'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/useAuth'
+import { AuthApiError } from './lib/authApi'
+import type { PatientProfile } from './lib/patientApi'
 
 function ProtectedRoutes() {
   const { session, sessionNotice } = useAuth()
@@ -26,6 +38,91 @@ function ProtectedRoutes() {
   return <Outlet />
 }
 
+function AccountRoute() {
+  const { authenticatedGet, session } = useAuth()
+  const role = session?.role
+  const navigate = useNavigate()
+  const [attempt, setAttempt] = useState(0)
+  const [checking, setChecking] = useState(session?.role === 'PATIENT')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (role !== 'PATIENT') {
+      return
+    }
+
+    let active = true
+    authenticatedGet<PatientProfile>('/api/v1/patients/me')
+      .then(() => {
+        if (active) setChecking(false)
+      })
+      .catch((requestError: unknown) => {
+        if (!active) return
+        if (requestError instanceof AuthApiError && requestError.status === 404) {
+          navigate('/onboarding/profile', { replace: true })
+          return
+        }
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : 'Unable to check your patient profile.',
+        )
+        setChecking(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [attempt, authenticatedGet, navigate, role])
+
+  if (role !== 'PATIENT') {
+    return <AccountPage />
+  }
+
+  if (checking) {
+    return (
+      <main className="account-page">
+        <div className="profile-loading" role="status">
+          Checking your patient profile…
+        </div>
+      </main>
+    )
+  }
+
+  if (error) {
+    return (
+      <main className="account-page">
+        <section className="account-card">
+          <p className="form-notice form-notice--error" role="alert">
+            {error}
+          </p>
+          <button
+            className="button"
+            type="button"
+            onClick={() => {
+              setChecking(true)
+              setError('')
+              setAttempt((current) => current + 1)
+            }}
+          >
+            Try again
+          </button>
+        </section>
+      </main>
+    )
+  }
+
+  return <AccountPage />
+}
+
+function PatientProfileRoute() {
+  const { session } = useAuth()
+  if (session?.role !== 'PATIENT') {
+    return <Navigate to="/account" replace />
+  }
+  return <PatientProfilePage />
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -38,7 +135,11 @@ function App() {
           <Route path="/forgot-password" element={<AuthPage mode="forgot" />} />
           <Route path="/reset-password" element={<AuthPage mode="reset" />} />
           <Route element={<ProtectedRoutes />}>
-            <Route path="/account" element={<AccountPage />} />
+            <Route path="/account" element={<AccountRoute />} />
+            <Route
+              path="/onboarding/profile"
+              element={<PatientProfileRoute />}
+            />
             <Route
               path="/change-password"
               element={<AuthPage mode="password-change" />}

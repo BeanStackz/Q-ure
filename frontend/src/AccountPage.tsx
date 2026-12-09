@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth/useAuth'
 
 export default function AccountPage() {
   const { session, signOut, signOutEverywhere } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
+  const notice =
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    'notice' in location.state &&
+    typeof location.state.notice === 'string'
+      ? location.state.notice
+      : ''
 
   useEffect(() => {
     document.title = 'Your account | Q-ure'
@@ -99,9 +107,15 @@ export default function AccountPage() {
         <p className="eyebrow">YOUR Q-URE ACCOUNT</p>
         <h1>Welcome back</h1>
         <p className="account-intro">
-          Your sign-in is secure. Account and workspace features will be
-          available here as they’re added.
+          Manage your patient details and keep your sign-in secure. Appointment
+          and workspace features will be available here as they’re added.
         </p>
+
+        {notice && (
+          <p className="form-notice form-notice--success" role="status">
+            {notice}
+          </p>
+        )}
 
         <dl className="account-details">
           <div>
@@ -121,6 +135,11 @@ export default function AccountPage() {
         )}
 
         <div className="account-actions">
+          {session.role === 'PATIENT' && (
+            <Link className="button button--outline" to="/onboarding/profile">
+              Edit patient profile
+            </Link>
+          )}
           <Link className="button" to="/change-password">
             Change password
           </Link>

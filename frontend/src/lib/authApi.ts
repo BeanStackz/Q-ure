@@ -115,21 +115,22 @@ function getErrorMessage(payload: unknown, fallback: string): string {
   return fallback
 }
 
-async function postJson<T>(
+async function requestJson<T>(
   path: string,
+  method: 'GET' | 'POST' | 'PUT',
   body: unknown,
   accessToken?: string,
 ): Promise<T> {
   let response: Response
 
   try {
-    response = await fetch(`${apiBaseUrl}/api/v1/auth${path}`, {
-      method: 'POST',
+    response = await fetch(`${apiBaseUrl}${path}`, {
+      method,
       headers: {
-        'Content-Type': 'application/json',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
-      body: JSON.stringify(body),
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     })
   } catch {
     throw new Error('Unable to reach Q-ure. Check your connection and try again.')
@@ -166,6 +167,10 @@ async function postJson<T>(
   return payload.data
 }
 
+function postAuth<T>(path: string, body: unknown): Promise<T> {
+  return requestJson<T>(`/api/v1/auth${path}`, 'POST', body)
+}
+
 function getAuthResponse(value: unknown): AuthResponse {
   if (!isAuthResponse(value)) {
     throw new Error('Q-ure returned invalid sign-in details. Please try again.')
@@ -178,7 +183,7 @@ export async function login(
   password: string,
 ): Promise<AuthResponse> {
   return getAuthResponse(
-    await postJson<unknown>('/login', { email, password }),
+    await postAuth<unknown>('/login', { email, password }),
   )
 }
 
@@ -186,7 +191,7 @@ export async function refreshAuthSession(
   refreshToken: string,
 ): Promise<AuthSession> {
   const response = getAuthResponse(
-    await postJson<unknown>('/refresh', { refreshToken }),
+    await postAuth<unknown>('/refresh', { refreshToken }),
   )
   return createAuthSession(response)
 }
@@ -194,33 +199,33 @@ export async function refreshAuthSession(
 export function registerPatient(
   credentials: PatientRegistration,
 ): Promise<null> {
-  return postJson<null>('/register', credentials)
+  return postAuth<null>('/register', credentials)
 }
 
 export function registerDoctor(
   registration: DoctorRegistration,
 ): Promise<null> {
-  return postJson<null>('/register/doctor', registration)
+  return postAuth<null>('/register/doctor', registration)
 }
 
 export function verifyEmail(token: string): Promise<null> {
-  return postJson<null>('/verify-email', { token })
+  return postAuth<null>('/verify-email', { token })
 }
 
 export function resendVerification(email: string): Promise<null> {
-  return postJson<null>('/resend-verification', { email })
+  return postAuth<null>('/resend-verification', { email })
 }
 
 export function requestPasswordReset(email: string): Promise<null> {
-  return postJson<null>('/forgot-password', { email })
+  return postAuth<null>('/forgot-password', { email })
 }
 
 export function resetPassword(token: string, newPassword: string): Promise<null> {
-  return postJson<null>('/reset-password', { token, newPassword })
+  return postAuth<null>('/reset-password', { token, newPassword })
 }
 
 export function revokeSession(refreshToken: string): Promise<null> {
-  return postJson<null>('/logout', { refreshToken })
+  return postAuth<null>('/logout', { refreshToken })
 }
 
 export function postWithAccessToken<T>(
@@ -228,7 +233,22 @@ export function postWithAccessToken<T>(
   body: unknown,
   accessToken: string,
 ): Promise<T> {
-  return postJson<T>(path, body, accessToken)
+  return requestJson<T>(`/api/v1/auth${path}`, 'POST', body, accessToken)
+}
+
+export function getWithAccessToken<T>(
+  path: string,
+  accessToken: string,
+): Promise<T> {
+  return requestJson<T>(path, 'GET', undefined, accessToken)
+}
+
+export function putWithAccessToken<T>(
+  path: string,
+  body: unknown,
+  accessToken: string,
+): Promise<T> {
+  return requestJson<T>(path, 'PUT', body, accessToken)
 }
 
 export function createSession(response: AuthResponse): AuthSession {
