@@ -50,4 +50,6 @@ public interface ConsultationRepository
 	Optional<Consultation> findByIdForUpdate(
 			@Param("consultationId") UUID consultationId
 	);
+
+	
 }
