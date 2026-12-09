@@ -8,6 +8,7 @@ import org.springframework.security.config.annotation.authentication.configurati
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
@@ -89,6 +90,16 @@ public class SecurityConfig {
                     "/api/v1/auth/logout-all"
                 ).authenticated()
 
+                .requestMatchers(
+                    "/api/v1/doctors/me/consultations/*/ai-summary",
+                    "/api/v1/doctors/me/consultations/ai-summaries/**"
+                )
+                .access((authentication, context) ->
+                    new AuthorizationDecision(
+                        isAuthorized(authentication.get(), "DOCTOR")
+                    )
+                )
+
                 .requestMatchers("/api/v1/admin/**")
                     .hasRole("ADMIN")
                 .requestMatchers(
@@ -97,22 +108,11 @@ public class SecurityConfig {
                 )
                 .hasRole("ADMIN")
 
-                .anyRequest().access((authentication, context) -> {
-
-                    var current = authentication.get();
-
-                    boolean mustChangePassword =
-                            current.getAuthorities().stream()
-                                    .anyMatch(authority ->
-                                            authority.getAuthority()
-                                                    .equals("PWD_CHANGE_REQUIRED")
-                                    );
-
-                    return new AuthorizationDecision(
-                            current.isAuthenticated()
-                                    && !mustChangePassword
-                    );
-                })
+                .anyRequest().access((authentication, context) ->
+                    new AuthorizationDecision(
+                        isAuthorized(authentication.get(), null)
+                    )
+                )
             )
 
             .oauth2ResourceServer(oauth2 ->
@@ -122,6 +122,29 @@ public class SecurityConfig {
             );
 
         return http.build();
+    }
+
+    private static boolean isAuthorized(
+            Authentication authentication,
+            String requiredRole
+    ) {
+        boolean mustChangePassword =
+                authentication.getAuthorities().stream()
+                        .anyMatch(authority ->
+                                authority.getAuthority()
+                                        .equals("PWD_CHANGE_REQUIRED")
+                        );
+
+        boolean hasRequiredRole = requiredRole == null
+                || authentication.getAuthorities().stream()
+                        .anyMatch(authority ->
+                                authority.getAuthority()
+                                        .equals("ROLE_" + requiredRole)
+                        );
+
+        return authentication.isAuthenticated()
+                && !mustChangePassword
+                && hasRequiredRole;
     }
 
     @Bean
