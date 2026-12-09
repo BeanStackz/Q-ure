@@ -12,6 +12,7 @@ import {
   isAppointmentCancellationResponse,
   isPatientAppointment,
 } from './lib/appointmentApi'
+import PatientQueueStatusPanel from './PatientQueueStatusPanel'
 
 function formatDate(value: string): string {
   const date = new Date(value)
@@ -333,6 +334,13 @@ export default function AppointmentDetailsPage() {
                 <dd>{appointment.id}</dd>
               </div>
             </dl>
+
+            <PatientQueueStatusPanel
+              key={appointment.id}
+              appointmentId={appointment.id}
+              appointmentStatus={appointment.status}
+              startAt={appointment.startAt}
+            />
 
             {appointment.status === 'SCHEDULED' ? (
               <div className="appointment-management">

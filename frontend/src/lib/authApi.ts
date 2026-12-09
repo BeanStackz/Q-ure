@@ -264,6 +264,51 @@ export function getWithAccessToken<T>(
   return requestJson<T>(path, 'GET', undefined, accessToken)
 }
 
+export async function getEventStreamWithAccessToken(
+  path: string,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<Response> {
+  let response: Response
+
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, {
+      headers: {
+        Accept: 'text/event-stream',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      signal,
+    })
+  } catch {
+    throw new Error(
+      'Unable to connect to live updates. Check your connection and try again.',
+    )
+  }
+
+  if (!response.ok) {
+    let payload: unknown
+    try {
+      payload = await response.json()
+    } catch {
+      payload = null
+    }
+
+    throw new AuthApiError(
+      getErrorMessage(payload, `Live updates failed (${response.status}).`),
+      response.status,
+    )
+  }
+
+  if (
+    !response.headers.get('content-type')?.includes('text/event-stream') ||
+    !response.body
+  ) {
+    throw new Error('Q-ure returned an unexpected live updates response.')
+  }
+
+  return response
+}
+
 export function putWithAccessToken<T>(
   path: string,
   body: unknown,

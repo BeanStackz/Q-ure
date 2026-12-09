@@ -43,9 +43,29 @@ export type AppointmentCancellationResponse = {
   cancelledAt: string
 }
 
+export type PatientQueueStatus = {
+  appointmentId: string
+  queueDate: string
+  queueNumber: number
+  queueStatus: 'OPEN' | 'CLOSED'
+  entryStatus: 'WAITING' | 'IN_CONSULTATION' | 'COMPLETED' | 'SKIPPED' | 'NO_SHOW'
+  patientsAhead: number
+  currentlyServingQueueNumber: number | null
+  estimatedWaitMinutes: number | null
+  lastUpdatedAt: string
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
+
+const queueEntryStatuses: readonly string[] = [
+  'WAITING',
+  'IN_CONSULTATION',
+  'COMPLETED',
+  'SKIPPED',
+  'NO_SHOW',
+]
 
 export function isPatientAppointment(
   value: unknown,
@@ -63,6 +83,26 @@ export function isPatientAppointment(
       value.reasonForVisit === null) &&
     (typeof value.patientNotes === 'string' || value.patientNotes === null) &&
     typeof value.createdAt === 'string'
+  )
+}
+
+export function isPatientQueueStatus(
+  value: unknown,
+): value is PatientQueueStatus {
+  return (
+    isRecord(value) &&
+    typeof value.appointmentId === 'string' &&
+    typeof value.queueDate === 'string' &&
+    typeof value.queueNumber === 'number' &&
+    (value.queueStatus === 'OPEN' || value.queueStatus === 'CLOSED') &&
+    typeof value.entryStatus === 'string' &&
+    queueEntryStatuses.includes(value.entryStatus) &&
+    typeof value.patientsAhead === 'number' &&
+    (typeof value.currentlyServingQueueNumber === 'number' ||
+      value.currentlyServingQueueNumber === null) &&
+    (typeof value.estimatedWaitMinutes === 'number' ||
+      value.estimatedWaitMinutes === null) &&
+    typeof value.lastUpdatedAt === 'string'
   )
 }
 
@@ -99,4 +139,12 @@ export function doctorAvailabilityPath(
 ): string {
   const params = new URLSearchParams({ date })
   return `/api/v1/doctors/${encodeURIComponent(doctorProfileId)}/availability?${params.toString()}`
+}
+
+export function patientQueueStatusPath(appointmentId: string): string {
+  return `/api/v1/patients/me/appointments/${encodeURIComponent(appointmentId)}/queue`
+}
+
+export function patientQueueEventsPath(appointmentId: string): string {
+  return `${patientQueueStatusPath(appointmentId)}/events`
 }

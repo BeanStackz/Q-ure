@@ -1809,6 +1809,103 @@ p {
   overflow-wrap: anywhere;
 }
 
+.patient-queue-panel {
+  display: grid;
+  gap: 16px;
+  margin-top: 21px;
+  padding: clamp(17px, 3vw, 23px);
+  border: 1px solid #dfe9df;
+  border-radius: 9px;
+  background: #f5f8f2;
+}
+
+.patient-queue-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.patient-queue-panel-heading .eyebrow {
+  margin-bottom: 6px;
+}
+
+.patient-queue-panel-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.patient-queue-panel-heading .appointment-status {
+  margin-top: 2px;
+}
+
+.patient-queue-date,
+.patient-queue-message,
+.patient-queue-update,
+.patient-queue-help {
+  margin: 0;
+  color: #748078;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.patient-queue-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.patient-queue-grid > div {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e6ece3;
+  border-radius: 7px;
+  background: #fffefa;
+}
+
+.patient-queue-grid span {
+  color: #89958e;
+  font-size: 9px;
+}
+
+.patient-queue-grid strong {
+  color: var(--ink);
+  font-size: clamp(12px, 1.5vw, 15px);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.patient-queue-update {
+  padding-top: 11px;
+  border-top: 1px solid #e2e9df;
+}
+
+.patient-queue-help {
+  color: #8d5a35;
+}
+
+.patient-queue-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.patient-queue-error .form-notice {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.patient-queue-error .button {
+  min-height: 38px;
+  font-size: 10px;
+}
+
 .appointment-management {
   display: grid;
   gap: 16px;
@@ -3742,5 +3839,22 @@ p {
 
   .profile-location-fields .auth-field:last-child {
     grid-column: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .patient-queue-panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .patient-queue-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 340px) {
+  .patient-queue-grid {
+    grid-template-columns: 1fr;
   }
 }
