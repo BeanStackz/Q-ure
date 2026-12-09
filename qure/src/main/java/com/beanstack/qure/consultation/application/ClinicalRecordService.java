@@ -7,10 +7,10 @@ import com.beanstack.qure.consultation.api.dto.ClinicalRecordResponse;
 import com.beanstack.qure.consultation.api.dto.ConsultationDiagnosisRequest;
 import com.beanstack.qure.consultation.api.dto.ConsultationDiagnosisResponse;
 import com.beanstack.qure.consultation.domain.ClinicalNote;
+import com.beanstack.qure.consultation.domain.ClinicalRecordAccessorRole;
 import com.beanstack.qure.consultation.domain.Consultation;
 import com.beanstack.qure.consultation.domain.ConsultationDiagnosis;
 import com.beanstack.qure.consultation.domain.ConsultationStatus;
-import com.beanstack.qure.consultation.domain.DiagnosisCodeSystem;
 import com.beanstack.qure.consultation.domain.DiagnosisType;
 import com.beanstack.qure.consultation.infrastructure.ClinicalNoteRepository;
 import com.beanstack.qure.consultation.infrastructure.ConsultationDiagnosisRepository;
@@ -41,19 +41,22 @@ public class ClinicalRecordService {
     private final ConsultationDiagnosisRepository diagnosisRepository;
     private final DoctorProfileRepository doctorProfileRepository;
     private final UserRepository userRepository;
+    private final ClinicalRecordAccessAuditService accessAuditService;
 
     public ClinicalRecordService(
             ConsultationRepository consultationRepository,
             ClinicalNoteRepository clinicalNoteRepository,
             ConsultationDiagnosisRepository diagnosisRepository,
             DoctorProfileRepository doctorProfileRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+        ClinicalRecordAccessAuditService accessAuditService
     ) {
         this.consultationRepository = consultationRepository;
         this.clinicalNoteRepository = clinicalNoteRepository;
         this.diagnosisRepository = diagnosisRepository;
         this.doctorProfileRepository = doctorProfileRepository;
         this.userRepository = userRepository;
+        this.accessAuditService = accessAuditService;
     }
 
     @Transactional
@@ -153,6 +156,11 @@ public class ClinicalRecordService {
         Consultation consultation = getAuthorizedConsultation(
                 doctorUserId,
                 consultationId
+        );
+        accessAuditService.recordAccess(
+                consultationId,
+                doctorUserId,
+                ClinicalRecordAccessorRole.DOCTOR
         );
 
         ClinicalNoteResponse noteResponse = clinicalNoteRepository

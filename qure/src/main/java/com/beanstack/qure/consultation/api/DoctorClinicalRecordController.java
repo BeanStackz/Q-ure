@@ -4,9 +4,12 @@ package com.beanstack.qure.consultation.api;
 import com.beanstack.qure.common.response.ApiResponse;
 import com.beanstack.qure.consultation.api.dto.ClinicalNoteRequest;
 import com.beanstack.qure.consultation.api.dto.ClinicalNoteResponse;
+import com.beanstack.qure.consultation.api.dto.ClinicalRecordAmendmentRequest;
+import com.beanstack.qure.consultation.api.dto.ClinicalRecordAmendmentResponse;
 import com.beanstack.qure.consultation.api.dto.ClinicalRecordResponse;
 import com.beanstack.qure.consultation.api.dto.ConsultationDiagnosisRequest;
 import com.beanstack.qure.consultation.api.dto.ConsultationDiagnosisResponse;
+import com.beanstack.qure.consultation.application.ClinicalRecordAmendmentService;
 import com.beanstack.qure.consultation.application.ClinicalRecordService;
 
 import jakarta.validation.Valid;
@@ -17,6 +20,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -25,11 +29,14 @@ import java.util.UUID;
 public class DoctorClinicalRecordController {
 
     private final ClinicalRecordService clinicalRecordService;
+    private final ClinicalRecordAmendmentService amendmentService;
 
     public DoctorClinicalRecordController(
-            ClinicalRecordService clinicalRecordService
+            ClinicalRecordService clinicalRecordService,
+            ClinicalRecordAmendmentService amendmentService
     ) {
         this.clinicalRecordService = clinicalRecordService;
+        this.amendmentService = amendmentService;
     }
 
     @PutMapping("/{consultationId}/clinical-note")
@@ -96,7 +103,51 @@ public class DoctorClinicalRecordController {
         );
     }
 
+    @PostMapping("/{consultationId}/amendments")
+	public ResponseEntity<ApiResponse<ClinicalRecordAmendmentResponse>>
+	createAmendment(
+			@PathVariable UUID consultationId,
+			@Valid @RequestBody ClinicalRecordAmendmentRequest request,
+			@AuthenticationPrincipal Jwt jwt
+	) {
+		ClinicalRecordAmendmentResponse response =
+				amendmentService.createAmendment(
+						doctorUserId(jwt),
+						consultationId,
+						request
+				);
+
+		return ResponseEntity.status(201).body(
+				ApiResponse.success(
+						"Clinical record amendment created successfully",
+						response
+				)
+		);
+	}
+
+	@GetMapping("/{consultationId}/amendments")
+	public ResponseEntity<ApiResponse<List<ClinicalRecordAmendmentResponse>>>
+	getAmendments(
+			@PathVariable UUID consultationId,
+			@AuthenticationPrincipal Jwt jwt
+	) {
+		List<ClinicalRecordAmendmentResponse> response =
+				amendmentService.getAmendments(
+						doctorUserId(jwt),
+						consultationId
+				);
+
+		return ResponseEntity.ok(
+				ApiResponse.success(
+						"Clinical record amendments retrieved successfully",
+						response
+				)
+		);
+	}
+
     private UUID doctorUserId(Jwt jwt) {
         return UUID.fromString(jwt.getSubject());
     }
+
+
 }

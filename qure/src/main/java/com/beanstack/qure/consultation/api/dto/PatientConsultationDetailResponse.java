@@ -20,6 +20,8 @@ public record PatientConsultationDetailResponse(
         ClinicalNoteResponse clinicalNote,
         List<ConsultationDiagnosisResponse> diagnoses,
         ConsultationVitalsResponse vitals,
-        PrescriptionResponse prescription
+        PrescriptionResponse prescription,
+
+        List<PatientClinicalAmendmentResponse> amendments
 ) {
 }

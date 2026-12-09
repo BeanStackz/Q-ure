@@ -4,6 +4,7 @@ package com.beanstack.qure.consultation.application;
 import com.beanstack.qure.consultation.api.dto.ClinicalNoteResponse;
 import com.beanstack.qure.consultation.api.dto.ConsultationDiagnosisResponse;
 import com.beanstack.qure.consultation.api.dto.ConsultationVitalsResponse;
+import com.beanstack.qure.consultation.api.dto.PatientClinicalAmendmentResponse;
 import com.beanstack.qure.consultation.api.dto.PatientConsultationDetailResponse;
 import com.beanstack.qure.consultation.api.dto.PatientConsultationHistoryPageResponse;
 import com.beanstack.qure.consultation.api.dto.PatientConsultationSummaryResponse;
@@ -45,6 +46,8 @@ public class PatientConsultationHistoryService {
     private final PrescriptionRepository prescriptionRepository;
     private final PrescriptionItemRepository prescriptionItemRepository;
     private final UserRepository userRepository;
+    private final ClinicalRecordAccessAuditService accessAuditService;
+    private final ClinicalRecordAmendmentRepository amendmentRepository;
 
     public PatientConsultationHistoryService(
             ConsultationRepository consultationRepository,
@@ -55,7 +58,9 @@ public class PatientConsultationHistoryService {
             ConsultationVitalsRepository vitalsRepository,
             PrescriptionRepository prescriptionRepository,
             PrescriptionItemRepository prescriptionItemRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            ClinicalRecordAccessAuditService accessAuditService,
+            ClinicalRecordAmendmentRepository amendmentRepository
     ) {
         this.consultationRepository = consultationRepository;
         this.patientProfileRepository = patientProfileRepository;
@@ -66,6 +71,8 @@ public class PatientConsultationHistoryService {
         this.prescriptionRepository = prescriptionRepository;
         this.prescriptionItemRepository = prescriptionItemRepository;
         this.userRepository = userRepository;
+        this.accessAuditService = accessAuditService;
+        this.amendmentRepository = amendmentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -167,6 +174,21 @@ public class PatientConsultationHistoryService {
                         .map(this::toPrescriptionResponse)
                         .orElse(null);
 
+        List<PatientClinicalAmendmentResponse> amendments =
+                amendmentRepository
+                        .findByConsultationIdOrderByCreatedAtDesc(
+                                consultationId
+                        )
+                        .stream()
+                        .map(this::toPatientAmendmentResponse)
+                        .toList();
+
+        accessAuditService.recordAccess(
+                consultationId,
+                patientUserId,
+                ClinicalRecordAccessorRole.PATIENT
+        );
+
         return new PatientConsultationDetailResponse(
                 consultation.getId(),
                 consultation.getAppointmentId(),
@@ -178,7 +200,8 @@ public class PatientConsultationHistoryService {
                 clinicalNote,
                 diagnoses,
                 vitals,
-                prescription
+                prescription,
+                amendments
         );
     }
 
@@ -341,6 +364,19 @@ public class PatientConsultationHistoryService {
                 item.getInstructions(),
                 item.getCreatedAt(),
                 item.getUpdatedAt()
+        );
+    }
+
+    private PatientClinicalAmendmentResponse toPatientAmendmentResponse(
+            ClinicalRecordAmendment amendment
+    ) {
+        return new PatientClinicalAmendmentResponse(
+                amendment.getId(),
+                amendment.getTargetType(),
+                amendment.getTargetRecordId(),
+                amendment.getAmendmentText(),
+                amendment.getReason(),
+                amendment.getCreatedAt()
         );
     }
 }
