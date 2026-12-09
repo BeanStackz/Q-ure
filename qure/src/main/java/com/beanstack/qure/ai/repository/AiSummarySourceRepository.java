@@ -9,5 +9,6 @@ import java.util.UUID;
 public interface AiSummarySourceRepository
         extends JpaRepository<AiSummarySource, UUID> {
 
-    List<AiSummarySource> findBySummaryGenerationId(UUID summaryGenerationId);
+    List<AiSummarySource>
+    findBySummaryGenerationIdOrderByCapturedAtAsc(UUID summaryGenerationId);
 }

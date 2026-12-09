@@ -6,6 +6,7 @@ import com.beanstack.qure.ai.domain.AiSummaryType;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record AiSummaryGenerationResponse(
@@ -18,6 +19,10 @@ public record AiSummaryGenerationResponse(
         String modelName,
         String promptVersion,
         Instant createdAt,
-        Instant completedAt
+        Instant completedAt,
+        List<AiSummarySourceResponse> sources
 ) {
+    public AiSummaryGenerationResponse {
+        sources = sources == null ? List.of() : List.copyOf(sources);
+    }
 }
