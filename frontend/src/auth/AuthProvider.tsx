@@ -11,11 +11,13 @@ import {
   clearAuthSession,
   createSession,
   getEventStreamWithAccessToken,
+  getRawWithAccessToken,
   getWithAccessToken,
   loadAuthSession,
   postJsonWithAccessToken,
   postRawWithAccessToken,
   postWithAccessToken,
+  patchNoContentWithAccessToken,
   putWithAccessToken,
   refreshAuthSession,
   revokeSession,
@@ -140,6 +142,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [withFreshAccessToken],
   )
 
+  const authenticatedRawGet = useCallback(
+    <T,>(path: string) =>
+      withFreshAccessToken<T>((accessToken) =>
+        getRawWithAccessToken<T>(path, accessToken),
+      ),
+    [withFreshAccessToken],
+  )
+
+  const authenticatedPatch = useCallback(
+    (path: string) =>
+      withFreshAccessToken<void>((accessToken) =>
+        patchNoContentWithAccessToken(path, accessToken),
+      ),
+    [withFreshAccessToken],
+  )
+
   const authenticatedEventStream = useCallback(
     (path: string, signal?: AbortSignal) =>
       withFreshAccessToken<Response>((accessToken) =>
@@ -198,6 +216,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authenticatedApiPost,
         authenticatedRawPost,
         authenticatedGet,
+        authenticatedRawGet,
+        authenticatedPatch,
         authenticatedEventStream,
         authenticatedPut,
       }}

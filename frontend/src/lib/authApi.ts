@@ -264,6 +264,61 @@ export function getWithAccessToken<T>(
   return requestJson<T>(path, 'GET', undefined, accessToken)
 }
 
+export function getRawWithAccessToken<T>(
+  path: string,
+  accessToken: string,
+): Promise<T> {
+  return requestJson<T>(path, 'GET', undefined, accessToken, 'raw')
+}
+
+export async function patchNoContentWithAccessToken(
+  path: string,
+  accessToken: string,
+): Promise<void> {
+  let response: Response
+
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    })
+  } catch {
+    throw new Error('Unable to reach Q-ure. Check your connection and try again.')
+  }
+
+  if (!response.ok) {
+    let payload: unknown
+    try {
+      payload = await response.json()
+    } catch {
+      throw new AuthApiError(
+        `Request failed (${response.status}). Please try again.`,
+        response.status,
+      )
+    }
+
+    throw new AuthApiError(
+      getErrorMessage(payload, `Request failed (${response.status}).`),
+      response.status,
+    )
+  }
+
+  if (response.status === 204) return
+
+  let payload: unknown
+  try {
+    payload = await response.json()
+  } catch {
+    throw new Error('Q-ure returned an unreadable response. Please try again.')
+  }
+
+  if (!isApiResponse<null>(payload) || !payload.success || payload.data !== null) {
+    throw new Error('Q-ure returned an unexpected response. Please try again.')
+  }
+}
+
 export async function getEventStreamWithAccessToken(
   path: string,
   accessToken: string,
