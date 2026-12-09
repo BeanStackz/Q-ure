@@ -266,4 +266,68 @@ public class ConsultationContextBuilder {
                         ))
                 .toList();
     }
+
+    @Transactional
+	public ConsultationAiContext buildForGrantedPatientHistory(
+			UUID doctorUserId,
+			UUID patientProfileId,
+			UUID consultationId
+	) {
+		// Validate the requesting doctor.
+		getAuthorizedDoctorProfile(doctorUserId);
+
+		// This query scopes the consultation to the authorized patient.
+		Consultation consultation = consultationRepository
+				.findByIdAndPatientProfileIdAndStatus(
+						consultationId,
+						patientProfileId,
+						ConsultationStatus.COMPLETED
+				)
+				.orElseThrow(() -> new ResponseStatusException(
+						HttpStatus.NOT_FOUND,
+						"Consultation not found"
+				));
+
+		// Audit each source consultation read.
+		accessAuditService.recordAccess(
+				consultationId,
+				doctorUserId,
+				ClinicalRecordAccessorRole.DOCTOR
+		);
+
+		return buildContext(consultation);
+	}
+	private ConsultationAiContext buildContext(
+			Consultation consultation
+	) {
+		UUID consultationId = consultation.getId();
+
+		ConsultationAiContext.ClinicalNoteContext noteContext =
+				buildClinicalNoteContext(consultationId);
+
+		List<ConsultationAiContext.DiagnosisContext> diagnoses =
+				buildDiagnosisContexts(consultationId);
+
+		ConsultationAiContext.VitalsContext vitals =
+				buildVitalsContext(consultationId);
+
+		ConsultationAiContext.PrescriptionContext prescription =
+				buildPrescriptionContext(consultationId);
+
+		List<ConsultationAiContext.AmendmentContext> amendments =
+				buildAmendmentContexts(consultationId);
+
+		return new ConsultationAiContext(
+				consultation.getId(),
+				consultation.getPatientProfileId(),
+				consultation.getDoctorProfileId(),
+				consultation.getStartedAt(),
+				consultation.getCompletedAt(),
+				noteContext,
+				diagnoses,
+				vitals,
+				prescription,
+				amendments
+		);
+	}
 }
