@@ -10,6 +10,7 @@ import {
   AuthApiError,
   clearAuthSession,
   createSession,
+  deleteWithAccessToken,
   getEventStreamWithAccessToken,
   getRawWithAccessToken,
   getWithAccessToken,
@@ -158,6 +159,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [withFreshAccessToken],
   )
 
+  const authenticatedDelete = useCallback(
+    <T,>(path: string) =>
+      withFreshAccessToken<T>((accessToken) =>
+        deleteWithAccessToken<T>(path, accessToken),
+      ),
+    [withFreshAccessToken],
+  )
+
   const authenticatedEventStream = useCallback(
     (path: string, signal?: AbortSignal) =>
       withFreshAccessToken<Response>((accessToken) =>
@@ -218,6 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authenticatedGet,
         authenticatedRawGet,
         authenticatedPatch,
+        authenticatedDelete,
         authenticatedEventStream,
         authenticatedPut,
       }}

@@ -14,6 +14,7 @@ export type AuthContextValue = {
   authenticatedGet: <T>(path: string) => Promise<T>
   authenticatedRawGet: <T>(path: string) => Promise<T>
   authenticatedPatch: (path: string) => Promise<void>
+  authenticatedDelete: <T>(path: string) => Promise<T>
   authenticatedEventStream: (
     path: string,
     signal?: AbortSignal,

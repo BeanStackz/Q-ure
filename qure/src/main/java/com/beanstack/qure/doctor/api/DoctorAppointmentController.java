@@ -131,6 +131,26 @@ public class DoctorAppointmentController {
         );
     }
 
+    @GetMapping("/{appointmentId}/consultation")
+    public ResponseEntity<ApiResponse<UUID>> getAppointmentConsultation(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID appointmentId
+    ) {
+        UUID doctorUserId = UUID.fromString(jwt.getSubject());
+        UUID consultationId =
+                doctorAppointmentService.getAppointmentConsultationId(
+                        doctorUserId,
+                        appointmentId
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Consultation retrieved successfully",
+                        consultationId
+                )
+        );
+    }
+
     // Check in patient
     @PatchMapping("/{appointmentId}/check-in")
     public ResponseEntity<Void> checkIn(

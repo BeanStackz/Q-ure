@@ -117,7 +117,7 @@ function getErrorMessage(payload: unknown, fallback: string): string {
 
 async function requestJson<T>(
   path: string,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   body: unknown,
   accessToken?: string,
   responseFormat: 'enveloped' | 'raw' = 'enveloped',
@@ -370,6 +370,13 @@ export function putWithAccessToken<T>(
   accessToken: string,
 ): Promise<T> {
   return requestJson<T>(path, 'PUT', body, accessToken)
+}
+
+export function deleteWithAccessToken<T>(
+  path: string,
+  accessToken: string,
+): Promise<T> {
+  return requestJson<T>(path, 'DELETE', undefined, accessToken)
 }
 
 export function createSession(response: AuthResponse): AuthSession {

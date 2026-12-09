@@ -126,6 +126,105 @@ export type DoctorDailyQueue = {
   entries: DoctorQueueEntry[]
 }
 
+export type DoctorScheduleBreak = {
+  id: string
+  startTime: string
+  endTime: string
+}
+
+export type DoctorWeeklyScheduleInput = {
+  dayOfWeek: string
+  startTime: string
+  endTime: string
+  slotDurationMinutes: number
+  bufferMinutes: number
+  breaks: Array<Pick<DoctorScheduleBreak, 'startTime' | 'endTime'>>
+}
+
+export type DoctorWeeklySchedule = DoctorWeeklyScheduleInput & {
+  id: string
+  active: boolean
+  breaks: DoctorScheduleBreak[]
+  createdAt: string
+  updatedAt: string
+}
+
+export type DoctorClinicalNote = {
+  id: string
+  consultationId: string
+  chiefComplaint: string | null
+  historyOfPresentIllness: string | null
+  examinationNotes: string | null
+  assessment: string | null
+  treatmentPlan: string | null
+  followUpInstructions: string | null
+  createdByUserId: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type DoctorDiagnosis = {
+  id: string
+  consultationId: string
+  diagnosisName: string
+  diagnosisCode: string | null
+  codeSystem: string | null
+  diagnosisType: 'PRIMARY' | 'SECONDARY'
+  clinicalNotes: string | null
+  createdByUserId: string
+  createdAt: string
+}
+
+export type DoctorClinicalRecords = {
+  consultationId: string
+  clinicalNote: DoctorClinicalNote | null
+  diagnoses: DoctorDiagnosis[]
+}
+
+export type DoctorConsultationVitals = {
+  id: string
+  consultationId: string
+  recordedByUserId: string
+  systolicBp: number | null
+  diastolicBp: number | null
+  heartRate: number | null
+  temperatureCelsius: number | null
+  respiratoryRate: number | null
+  oxygenSaturation: number | null
+  heightCm: number | null
+  weightKg: number | null
+  bmi: number | null
+  recordedAt: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type DoctorPrescriptionItem = {
+  id: string
+  prescriptionId: string
+  medicineName: string
+  strength: string
+  dosage: string
+  route: string
+  frequency: string
+  durationDays: number
+  quantity: number
+  instructions: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type DoctorPrescription = {
+  id: string
+  consultationId: string
+  prescribedByUserId: string
+  status: 'DRAFT' | 'FINALIZED'
+  createdAt: string
+  updatedAt: string
+  finalizedAt: string | null
+  items: DoctorPrescriptionItem[]
+}
+
 const appointmentStatuses: readonly string[] = [
   'SCHEDULED',
   'CHECKED_IN',
@@ -150,7 +249,9 @@ function isOptionalString(value: unknown): value is string | null {
   return typeof value === 'string' || value === null
 }
 
-function isDoctorAppointment(value: unknown): value is DoctorAppointment {
+export function isDoctorAppointment(
+  value: unknown,
+): value is DoctorAppointment {
   return (
     isRecord(value) &&
     typeof value.id === 'string' &&
@@ -258,11 +359,164 @@ export function isDoctorDailyQueue(value: unknown): value is DoctorDailyQueue {
   )
 }
 
+function isDoctorScheduleBreak(value: unknown): value is DoctorScheduleBreak {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.startTime === 'string' &&
+    typeof value.endTime === 'string'
+  )
+}
+
+export function isDoctorWeeklySchedule(
+  value: unknown,
+): value is DoctorWeeklySchedule {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.dayOfWeek === 'string' &&
+    typeof value.startTime === 'string' &&
+    typeof value.endTime === 'string' &&
+    typeof value.slotDurationMinutes === 'number' &&
+    typeof value.bufferMinutes === 'number' &&
+    typeof value.active === 'boolean' &&
+    Array.isArray(value.breaks) &&
+    value.breaks.every(isDoctorScheduleBreak) &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string'
+  )
+}
+
+export function isDoctorWeeklyScheduleList(
+  value: unknown,
+): value is DoctorWeeklySchedule[] {
+  return Array.isArray(value) && value.every(isDoctorWeeklySchedule)
+}
+
+function isNullableNumber(value: unknown): value is number | null {
+  return value === null || typeof value === 'number'
+}
+
+export function isDoctorClinicalNote(
+  value: unknown,
+): value is DoctorClinicalNote {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.consultationId === 'string' &&
+    isOptionalString(value.chiefComplaint) &&
+    isOptionalString(value.historyOfPresentIllness) &&
+    isOptionalString(value.examinationNotes) &&
+    isOptionalString(value.assessment) &&
+    isOptionalString(value.treatmentPlan) &&
+    isOptionalString(value.followUpInstructions) &&
+    typeof value.createdByUserId === 'string' &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string'
+  )
+}
+
+export function isDoctorDiagnosis(
+  value: unknown,
+): value is DoctorDiagnosis {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.consultationId === 'string' &&
+    typeof value.diagnosisName === 'string' &&
+    isOptionalString(value.diagnosisCode) &&
+    isOptionalString(value.codeSystem) &&
+    (value.diagnosisType === 'PRIMARY' ||
+      value.diagnosisType === 'SECONDARY') &&
+    isOptionalString(value.clinicalNotes) &&
+    typeof value.createdByUserId === 'string' &&
+    typeof value.createdAt === 'string'
+  )
+}
+
+export function isDoctorClinicalRecords(
+  value: unknown,
+): value is DoctorClinicalRecords {
+  return (
+    isRecord(value) &&
+    typeof value.consultationId === 'string' &&
+    (value.clinicalNote === null || isDoctorClinicalNote(value.clinicalNote)) &&
+    Array.isArray(value.diagnoses) &&
+    value.diagnoses.every(isDoctorDiagnosis)
+  )
+}
+
+export function isDoctorConsultationVitals(
+  value: unknown,
+): value is DoctorConsultationVitals {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.consultationId === 'string' &&
+    typeof value.recordedByUserId === 'string' &&
+    isNullableNumber(value.systolicBp) &&
+    isNullableNumber(value.diastolicBp) &&
+    isNullableNumber(value.heartRate) &&
+    isNullableNumber(value.temperatureCelsius) &&
+    isNullableNumber(value.respiratoryRate) &&
+    isNullableNumber(value.oxygenSaturation) &&
+    isNullableNumber(value.heightCm) &&
+    isNullableNumber(value.weightKg) &&
+    isNullableNumber(value.bmi) &&
+    typeof value.recordedAt === 'string' &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string'
+  )
+}
+
+function isDoctorPrescriptionItem(
+  value: unknown,
+): value is DoctorPrescriptionItem {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.prescriptionId === 'string' &&
+    typeof value.medicineName === 'string' &&
+    typeof value.strength === 'string' &&
+    typeof value.dosage === 'string' &&
+    typeof value.route === 'string' &&
+    typeof value.frequency === 'string' &&
+    typeof value.durationDays === 'number' &&
+    typeof value.quantity === 'number' &&
+    isOptionalString(value.instructions) &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string'
+  )
+}
+
+export function isDoctorPrescription(
+  value: unknown,
+): value is DoctorPrescription {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.consultationId === 'string' &&
+    typeof value.prescribedByUserId === 'string' &&
+    (value.status === 'DRAFT' || value.status === 'FINALIZED') &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string' &&
+    isOptionalString(value.finalizedAt) &&
+    Array.isArray(value.items) &&
+    value.items.every(isDoctorPrescriptionItem)
+  )
+}
+
 export function doctorAppointmentActionPath(
   appointmentId: string,
   action: 'check-in' | 'start' | 'complete' | 'no-show',
 ): string {
   return `/api/v1/doctors/me/appointments/${encodeURIComponent(appointmentId)}/${action}`
+}
+
+export function doctorAppointmentConsultationPath(
+  appointmentId: string,
+): string {
+  return `/api/v1/doctors/me/appointments/${encodeURIComponent(appointmentId)}/consultation`
 }
 
 export function doctorQueueEntrySkipPath(entryId: string): string {

@@ -12,7 +12,9 @@ import AccountPage from './AccountPage'
 import AppointmentBookingPage from './AppointmentBookingPage'
 import AppointmentDetailsPage from './AppointmentDetailsPage'
 import AuthPage from './AuthPage'
+import DoctorConsultationPage from './DoctorConsultationPage'
 import DoctorDirectoryPage from './DoctorDirectoryPage'
+import DoctorSchedulePage from './DoctorSchedulePage'
 import DoctorWorkspacePage from './DoctorWorkspacePage'
 import HomePage from './HomePage'
 import PatientAppointmentsPage from './PatientAppointmentsPage'
@@ -178,6 +180,22 @@ function DoctorWorkspaceRoute() {
   return <DoctorWorkspacePage />
 }
 
+function DoctorScheduleRoute() {
+  const { session } = useAuth()
+  if (session?.role !== 'DOCTOR') {
+    return <Navigate to="/account" replace />
+  }
+  return <DoctorSchedulePage />
+}
+
+function DoctorConsultationRoute() {
+  const { session } = useAuth()
+  if (session?.role !== 'DOCTOR') {
+    return <Navigate to="/account" replace />
+  }
+  return <DoctorConsultationPage />
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -194,6 +212,14 @@ function App() {
             <Route
               path="/doctor/workspace"
               element={<DoctorWorkspaceRoute />}
+            />
+            <Route
+              path="/doctor/schedule"
+              element={<DoctorScheduleRoute />}
+            />
+            <Route
+              path="/doctor/consultations/:appointmentId"
+              element={<DoctorConsultationRoute />}
             />
             <Route path="/doctors" element={<DoctorDirectoryRoute />} />
             <Route

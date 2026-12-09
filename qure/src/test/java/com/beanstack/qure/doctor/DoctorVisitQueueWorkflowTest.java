@@ -106,6 +106,15 @@ class DoctorVisitQueueWorkflowTest {
                 DOCTOR_APPOINTMENTS_PATH + "/" + appointmentId;
 
         mockMvc.perform(
+                        get(appointmentPath + "/consultation")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + doctor.accessToken()
+                                )
+                )
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(
                         patch(appointmentPath + "/check-in")
                                 .header(
                                         "Authorization",
@@ -165,6 +174,28 @@ class DoctorVisitQueueWorkflowTest {
                 ConsultationStatus.IN_PROGRESS,
                 consultation.getStatus()
         );
+        JsonNode consultationId = dataOf(
+                getJson(
+                        appointmentPath + "/consultation",
+                        doctor.accessToken()
+                )
+                        .andExpect(status().isOk())
+                        .andReturn()
+        );
+        assertEquals(
+                consultation.getId().toString(),
+                consultationId.asString()
+        );
+
+        DoctorAccount otherDoctor = createDoctor();
+        mockMvc.perform(
+                        get(appointmentPath + "/consultation")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + otherDoctor.accessToken()
+                                )
+                )
+                .andExpect(status().isNotFound());
 
         String consultationPath = "/api/v1/doctors/me/consultations/"
                 + consultation.getId();

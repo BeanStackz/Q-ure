@@ -114,6 +114,12 @@ function AppointmentActions({
   if (appointment.status === 'IN_PROGRESS') {
     return (
       <div className="doctor-row-actions">
+        <Link
+          className="button button--outline"
+          to={`/doctor/consultations/${encodeURIComponent(appointment.id)}`}
+        >
+          Open consultation
+        </Link>
         <button
           className="button"
           type="button"
@@ -124,6 +130,19 @@ function AppointmentActions({
             ? 'Completing…'
             : 'Complete visit'}
         </button>
+      </div>
+    )
+  }
+
+  if (appointment.status === 'COMPLETED') {
+    return (
+      <div className="doctor-row-actions">
+        <Link
+          className="button button--outline"
+          to={`/doctor/consultations/${encodeURIComponent(appointment.id)}`}
+        >
+          View consultation
+        </Link>
       </div>
     )
   }
@@ -424,13 +443,18 @@ export default function DoctorWorkspacePage() {
                 'Manage today’s appointments and patient queue.'}
             </p>
           </div>
-          <button
-            className="button button--outline"
-            type="button"
-            onClick={() => setRefreshAttempt((attempt) => attempt + 1)}
-          >
-            Refresh
-          </button>
+          <div className="doctor-workspace-welcome-actions">
+            <button
+              className="button button--outline"
+              type="button"
+              onClick={() => setRefreshAttempt((attempt) => attempt + 1)}
+            >
+              Refresh
+            </button>
+            <Link className="button" to="/doctor/schedule">
+              Manage availability
+            </Link>
+          </div>
         </section>
 
         {profileError && (

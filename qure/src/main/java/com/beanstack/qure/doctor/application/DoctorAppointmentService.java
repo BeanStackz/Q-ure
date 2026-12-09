@@ -6,6 +6,7 @@ import com.beanstack.qure.appointment.domain.AppointmentStatus;
 import com.beanstack.qure.appointment.infrastructure.AppointmentRepository;
 
 import com.beanstack.qure.appointment.exception.AppointmentNotFoundException;
+import com.beanstack.qure.consultation.infrastructure.ConsultationRepository;
 import com.beanstack.qure.doctor.exception.DoctorAccountNotFoundException;
 import com.beanstack.qure.doctor.exception.DoctorProfileNotFoundException;
 import com.beanstack.qure.doctor.exception.InvalidDoctorAccountException;
@@ -28,8 +29,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -45,6 +48,7 @@ public class DoctorAppointmentService {
     private final DoctorProfileRepository doctorProfileRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final UserRepository userRepository;
+    private final ConsultationRepository consultationRepository;
     private final ZoneId clinicZoneId;
 
     public DoctorAppointmentService(
@@ -52,12 +56,14 @@ public class DoctorAppointmentService {
             DoctorProfileRepository doctorProfileRepository,
             PatientProfileRepository patientProfileRepository,
             UserRepository userRepository,
+            ConsultationRepository consultationRepository,
             ZoneId clinicZoneId
     ) {
         this.appointmentRepository = appointmentRepository;
         this.doctorProfileRepository = doctorProfileRepository;
         this.patientProfileRepository = patientProfileRepository;
         this.userRepository = userRepository;
+        this.consultationRepository = consultationRepository;
         this.clinicZoneId = clinicZoneId;
     }
 
@@ -188,6 +194,27 @@ public class DoctorAppointmentService {
                 .orElseThrow(AppointmentNotFoundException::new);
 
         return mapToResponse(appointment);
+    }
+
+    public UUID getAppointmentConsultationId(
+            UUID doctorUserId,
+            UUID appointmentId
+    ) {
+        DoctorProfile doctorProfile = getAuthorizedDoctorProfile(doctorUserId);
+
+        appointmentRepository.findByIdAndDoctorProfileId(
+                appointmentId,
+                doctorProfile.getId()
+        ).orElseThrow(AppointmentNotFoundException::new);
+
+        return consultationRepository.findByAppointmentId(appointmentId)
+                .filter(consultation -> doctorProfile.getId()
+                        .equals(consultation.getDoctorProfileId()))
+                .map(consultation -> consultation.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Consultation is not available for this appointment"
+                ));
     }
 
     // Resolve and validate the authenticated doctor
