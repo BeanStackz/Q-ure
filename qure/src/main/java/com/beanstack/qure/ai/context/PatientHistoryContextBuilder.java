@@ -79,10 +79,10 @@ public class PatientHistoryContextBuilder {
     @Transactional
     public PatientHistoryAiContext build(
             UUID doctorUserId,
-            UUID patientUserId
+            UUID patientProfileId
     ) {
-        PatientProfile patient = getAuthorizedPatient(patientUserId);
         DoctorProfile doctor = getAuthorizedDoctor(doctorUserId);
+        PatientProfile patient = getAuthorizedPatient(patientProfileId);
 
         // Consent must be active for this exact patient-doctor pair.
         grantRepository
@@ -176,11 +176,18 @@ public class PatientHistoryContextBuilder {
         return result;
     }
 
-    private PatientProfile getAuthorizedPatient(UUID patientUserId) {
-        User patientUser = userRepository.findById(patientUserId)
+    private PatientProfile getAuthorizedPatient(UUID patientProfileId) {
+        PatientProfile patient = patientProfileRepository
+                .findById(patientProfileId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
-                        "Patient account not found"
+                        "Patient not found"
+                ));
+
+        User patientUser = userRepository.findById(patient.getUserId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Patient not found"
                 ));
 
         if (patientUser.getRole() != Role.PATIENT
@@ -188,15 +195,11 @@ public class PatientHistoryContextBuilder {
                 || !patientUser.isEmailVerified()) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "Patient account is not eligible for history access"
+                    "Patient account is not eligible"
             );
         }
 
-        return patientProfileRepository.findByUserId(patientUserId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Patient profile not found"
-                ));
+        return patient;
     }
 
     private DoctorProfile getAuthorizedDoctor(UUID doctorUserId) {

@@ -92,7 +92,8 @@ public class SecurityConfig {
 
                 .requestMatchers(
                     "/api/v1/doctors/me/consultations/*/ai-summary",
-                    "/api/v1/doctors/me/consultations/ai-summaries/**"
+                    "/api/v1/doctors/me/consultations/ai-summaries/**",
+                    "/api/v1/doctors/me/patients/*/ai-history-summary"
                 )
                 .access((authentication, context) ->
                     new AuthorizationDecision(

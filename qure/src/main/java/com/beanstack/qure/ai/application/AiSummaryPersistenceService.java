@@ -1,5 +1,6 @@
 package com.beanstack.qure.ai.application;
 
+import com.beanstack.qure.ai.context.PatientHistoryAiContext;
 import com.beanstack.qure.ai.domain.*;
 import com.beanstack.qure.ai.repository.AiSummaryGenerationRepository;
 import com.beanstack.qure.ai.repository.AiSummarySourceRepository;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -130,5 +132,48 @@ public class AiSummaryPersistenceService {
                 .orElseThrow(() -> new IllegalStateException(
                         "AI summary generation not found"
                 ));
+    }
+    @Transactional
+    public UUID createPendingPatientHistorySummary(
+            PatientHistoryAiContext context,
+            UUID doctorUserId,
+            String promptVersion
+    ) {
+        Instant now = Instant.now();
+
+        AiSummaryGeneration generation = new AiSummaryGeneration();
+
+        generation.setId(UUID.randomUUID());
+        generation.setSummaryType(AiSummaryType.PATIENT_HISTORY);
+        generation.setConsultationId(null);
+        generation.setPatientProfileId(context.patientProfileId());
+        generation.setDoctorProfileId(context.doctorProfileId());
+        generation.setGeneratedByUserId(doctorUserId);
+        generation.setModelName(modelName);
+        generation.setPromptVersion(promptVersion);
+        generation.setSourceFingerprint(context.sourceFingerprint());
+        generation.setGenerationStatus(AiGenerationStatus.PENDING);
+        generation.setReviewStatus(null);
+        generation.setCreatedAt(now);
+
+        generationRepository.save(generation);
+
+        List<AiSummarySource> sources = context.sources().stream()
+                .map(source -> {
+                    AiSummarySource entity = new AiSummarySource();
+
+                    entity.setId(UUID.randomUUID());
+                    entity.setSummaryGenerationId(generation.getId());
+                    entity.setConsultationId(source.consultationId());
+                    entity.setSourceFingerprint(source.sourceFingerprint());
+                    entity.setCapturedAt(now);
+
+                    return entity;
+                })
+                .toList();
+
+        sourceRepository.saveAll(sources);
+
+        return generation.getId();
     }
 }
