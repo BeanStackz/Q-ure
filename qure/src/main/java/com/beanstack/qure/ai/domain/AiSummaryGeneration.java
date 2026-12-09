@@ -75,4 +75,10 @@ public class AiSummaryGeneration {
 
     @Column(name = "review_reason")
     private String reviewReason;
+
+    @Column(name = "generation_started_at")
+    private Instant generationStartedAt;
+
+    @Column(name = "lease_expires_at")
+    private Instant leaseExpiresAt;
 }

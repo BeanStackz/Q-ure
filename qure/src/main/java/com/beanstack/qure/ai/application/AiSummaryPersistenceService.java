@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -25,6 +26,8 @@ public class AiSummaryPersistenceService {
 
     @Value("${app.ai.model-name:gpt-5.4-mini}")
     private String modelName;
+    @Value("${app.ai.generation.lease-duration:PT5M}")
+    private Duration generationLeaseDuration;
 
     @Transactional
     public UUID createPendingConsultationSummary(
@@ -77,7 +80,11 @@ public class AiSummaryPersistenceService {
             );
         }
 
+        Instant now = Instant.now();
+
         generation.setGenerationStatus(AiGenerationStatus.GENERATING);
+        generation.setGenerationStartedAt(now);
+        generation.setLeaseExpiresAt(now.plus(generationLeaseDuration));
 
         generationRepository.save(generation);
     }
@@ -104,6 +111,7 @@ public class AiSummaryPersistenceService {
         generation.setReviewStatus(AiReviewStatus.PENDING);
 
         generation.setCompletedAt(Instant.now());
+        generation.setLeaseExpiresAt(null);
         generation.setErrorCode(null);
 
         generationRepository.save(generation);
@@ -123,6 +131,7 @@ public class AiSummaryPersistenceService {
         generation.setReviewStatus(null);
         generation.setErrorCode(errorCode);
         generation.setCompletedAt(Instant.now());
+        generation.setLeaseExpiresAt(null);
 
         generationRepository.save(generation);
     }
