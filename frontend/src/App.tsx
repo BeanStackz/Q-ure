@@ -10,9 +10,11 @@ import {
 } from 'react-router-dom'
 import AccountPage from './AccountPage'
 import AppointmentBookingPage from './AppointmentBookingPage'
+import AppointmentDetailsPage from './AppointmentDetailsPage'
 import AuthPage from './AuthPage'
 import DoctorDirectoryPage from './DoctorDirectoryPage'
 import HomePage from './HomePage'
+import PatientAppointmentsPage from './PatientAppointmentsPage'
 import PatientProfilePage from './PatientProfilePage'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/useAuth'
@@ -147,6 +149,22 @@ function AppointmentBookingRoute() {
   return <AppointmentBookingPage />
 }
 
+function PatientAppointmentsRoute() {
+  const { session } = useAuth()
+  if (session?.role !== 'PATIENT') {
+    return <Navigate to="/account" replace />
+  }
+  return <PatientAppointmentsPage />
+}
+
+function AppointmentDetailsRoute() {
+  const { session } = useAuth()
+  if (session?.role !== 'PATIENT') {
+    return <Navigate to="/account" replace />
+  }
+  return <AppointmentDetailsPage />
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -164,6 +182,14 @@ function App() {
             <Route
               path="/appointments/book/:doctorProfileId"
               element={<AppointmentBookingRoute />}
+            />
+            <Route
+              path="/appointments"
+              element={<PatientAppointmentsRoute />}
+            />
+            <Route
+              path="/appointments/:appointmentId"
+              element={<AppointmentDetailsRoute />}
             />
             <Route
               path="/onboarding/profile"

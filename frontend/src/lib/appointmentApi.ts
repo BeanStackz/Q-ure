@@ -36,6 +36,63 @@ export type AppointmentBookingInput = {
   patientNotes: string | null
 }
 
+export type AppointmentCancellationResponse = {
+  appointmentId: string
+  status: string
+  cancellationReason: string | null
+  cancelledAt: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+export function isPatientAppointment(
+  value: unknown,
+): value is PatientAppointment {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.patientProfileId === 'string' &&
+    typeof value.doctorProfileId === 'string' &&
+    typeof value.startAt === 'string' &&
+    typeof value.endAt === 'string' &&
+    typeof value.status === 'string' &&
+    typeof value.consultationFee === 'number' &&
+    (typeof value.reasonForVisit === 'string' ||
+      value.reasonForVisit === null) &&
+    (typeof value.patientNotes === 'string' || value.patientNotes === null) &&
+    typeof value.createdAt === 'string'
+  )
+}
+
+export function isAppointmentPage(value: unknown): value is AppointmentPage {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.content) &&
+    value.content.every(isPatientAppointment) &&
+    typeof value.page === 'number' &&
+    typeof value.size === 'number' &&
+    typeof value.totalElements === 'number' &&
+    typeof value.totalPages === 'number' &&
+    typeof value.first === 'boolean' &&
+    typeof value.last === 'boolean'
+  )
+}
+
+export function isAppointmentCancellationResponse(
+  value: unknown,
+): value is AppointmentCancellationResponse {
+  return (
+    isRecord(value) &&
+    typeof value.appointmentId === 'string' &&
+    typeof value.status === 'string' &&
+    (typeof value.cancellationReason === 'string' ||
+      value.cancellationReason === null) &&
+    typeof value.cancelledAt === 'string'
+  )
+}
+
 export function doctorAvailabilityPath(
   doctorProfileId: string,
   date: string,

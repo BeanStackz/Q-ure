@@ -246,11 +246,14 @@ export default function AccountPage({ patientProfile }: AccountPageProps) {
                 <h2>Upcoming appointments</h2>
                 <p>Your next scheduled visits</p>
               </div>
-              {appointmentCount > appointments.length && (
-                <span className="dashboard-results-note">
-                  Showing the next {appointments.length}
-                </span>
-              )}
+              <div className="dashboard-appointment-heading-actions">
+                {appointmentCount > appointments.length && (
+                  <span className="dashboard-results-note">
+                    Showing the next {appointments.length}
+                  </span>
+                )}
+                <Link to="/appointments">View all</Link>
+              </div>
             </div>
 
             {appointmentsLoading ? (
@@ -277,10 +280,13 @@ export default function AccountPage({ patientProfile }: AccountPageProps) {
             ) : appointments.length ? (
               <div className="appointment-list">
                 {appointments.map((appointment) => (
-                  <AppointmentCard
+                  <Link
+                    className="dashboard-appointment-link"
                     key={appointment.id}
-                    appointment={appointment}
-                  />
+                    to={`/appointments/${encodeURIComponent(appointment.id)}`}
+                  >
+                    <AppointmentCard appointment={appointment} />
+                  </Link>
                 ))}
               </div>
             ) : (

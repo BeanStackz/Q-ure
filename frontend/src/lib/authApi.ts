@@ -120,6 +120,7 @@ async function requestJson<T>(
   method: 'GET' | 'POST' | 'PUT',
   body: unknown,
   accessToken?: string,
+  responseFormat: 'enveloped' | 'raw' = 'enveloped',
 ): Promise<T> {
   let response: Response
 
@@ -154,6 +155,10 @@ async function requestJson<T>(
       getErrorMessage(payload, `Request failed (${response.status}).`),
       response.status,
     )
+  }
+
+  if (responseFormat === 'raw') {
+    return payload as T
   }
 
   if (!isApiResponse<T>(payload)) {
@@ -242,6 +247,14 @@ export function postJsonWithAccessToken<T>(
   accessToken: string,
 ): Promise<T> {
   return requestJson<T>(path, 'POST', body, accessToken)
+}
+
+export function postRawWithAccessToken<T>(
+  path: string,
+  body: unknown,
+  accessToken: string,
+): Promise<T> {
+  return requestJson<T>(path, 'POST', body, accessToken, 'raw')
 }
 
 export function getWithAccessToken<T>(

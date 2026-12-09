@@ -13,6 +13,7 @@ import {
   getWithAccessToken,
   loadAuthSession,
   postJsonWithAccessToken,
+  postRawWithAccessToken,
   postWithAccessToken,
   putWithAccessToken,
   refreshAuthSession,
@@ -122,6 +123,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [withFreshAccessToken],
   )
 
+  const authenticatedRawPost = useCallback(
+    <T,>(path: string, body: unknown) =>
+      withFreshAccessToken<T>((accessToken) =>
+        postRawWithAccessToken<T>(path, body, accessToken),
+      ),
+    [withFreshAccessToken],
+  )
+
   const authenticatedGet = useCallback(
     <T,>(path: string) =>
       withFreshAccessToken<T>((accessToken) =>
@@ -178,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearSession,
         authenticatedPost,
         authenticatedApiPost,
+        authenticatedRawPost,
         authenticatedGet,
         authenticatedPut,
       }}
