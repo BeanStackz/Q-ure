@@ -18,6 +18,7 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.parameters.Parameter;
+import io.swagger.v3.oas.models.tags.Tag;
 
 @Configuration
 public class OpenApiConfig {
@@ -125,6 +126,39 @@ public class OpenApiConfig {
                             "bufferMinutes", 5,
                             "breaks", List.of()
                     ))
+            )),
+            Map.entry("ClinicalNoteRequest", Map.of(
+                    "chiefComplaint", "Example complaint (documentation test)",
+                    "historyOfPresentIllness", "Synthetic history for API documentation.",
+                    "examinationNotes", "Example examination notes.",
+                    "assessment", "Example assessment (not a real diagnosis).",
+                    "treatmentPlan", "Documentation-only sample plan.",
+                    "followUpInstructions", "Example follow-up instructions."
+            )),
+            Map.entry("ConsultationVitalsRequest", Map.of(
+                    "systolicBp", 118,
+                    "diastolicBp", 76,
+                    "heartRate", 72,
+                    "temperatureCelsius", 36.8,
+                    "respiratoryRate", 16,
+                    "oxygenSaturation", 98.0,
+                    "heightCm", 170.0,
+                    "weightKg", 68.0
+            )),
+            Map.entry("ConsultationDiagnosisRequest", Map.of(
+                    "diagnosisName", "Example diagnosis (documentation only)",
+                    "diagnosisType", "PRIMARY",
+                    "clinicalNotes", "Synthetic documentation example."
+            )),
+            Map.entry("PrescriptionItemRequest", Map.of(
+                    "medicineName", "Documentation Sample - NOT FOR DISPENSING",
+                    "strength", "TEST",
+                    "dosage", "TEST ONLY",
+                    "route", "TEST ONLY",
+                    "frequency", "TEST ONLY",
+                    "durationDays", 1,
+                    "quantity", 1,
+                    "instructions", "Synthetic documentation example; do not dispense."
             ))
     );
 
@@ -133,8 +167,49 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("Q-ure API")
-                        .description("REST API for the Q-ure patient booking platform.")
+                        .description("""
+                                REST API for the Q-ure patient booking platform.
+
+                                OpenAPI JSON: /v3/api-docs
+                                Interactive Swagger UI: /swagger-ui/index.html
+                                """)
                         .version("v1"))
+                .tags(List.of(
+                        new Tag().name("Authentication")
+                                .description("Patient and doctor registration, sign-in, email verification, and session management."),
+                        new Tag().name("Patient Profile")
+                                .description("Patient identity profile and account summary."),
+                        new Tag().name("Patient Medical History")
+                                .description("Patient medical profile, allergies, conditions, and medications."),
+                        new Tag().name("Patient History Access")
+                                .description("Patient-controlled access grants for medical history."),
+                        new Tag().name("Patient Appointments")
+                                .description("Appointment booking, history, cancellation, rescheduling, and audit records."),
+                        new Tag().name("Patient Consultations")
+                                .description("Patient consultation history and details."),
+                        new Tag().name("Patient Queue")
+                                .description("Patient queue status and live queue event stream."),
+                        new Tag().name("Doctor Directory")
+                                .description("Search and browse approved doctors."),
+                        new Tag().name("Doctor Availability")
+                                .description("Find available appointment slots for a doctor."),
+                        new Tag().name("Doctor Profile")
+                                .description("Doctor's own profile."),
+                        new Tag().name("Doctor Appointments")
+                                .description("Doctor daily appointments, visit actions, and audit history."),
+                        new Tag().name("Doctor Queue")
+                                .description("Doctor queue status and patient flow controls."),
+                        new Tag().name("Doctor Scheduling")
+                                .description("Recurring schedules and date-specific schedule exceptions."),
+                        new Tag().name("Doctor Consultations")
+                                .description("Clinical notes, vitals, diagnoses, amendments, and prescriptions."),
+                        new Tag().name("AI Assistance")
+                                .description("Doctor-reviewed AI consultation and patient-history summaries."),
+                        new Tag().name("Administration")
+                                .description("Administrative doctor and user management."),
+                        new Tag().name("Notifications")
+                                .description("Administrative notification delivery monitoring and retries.")
+                ))
                 .components(new Components()
                         .addSecuritySchemes("bearerAuth", new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
@@ -168,9 +243,7 @@ public class OpenApiConfig {
                                 + " in the " + tag + " API."
                 );
             }
-            if (operation.getTags() == null || operation.getTags().isEmpty()) {
-                operation.setTags(List.of(tag));
-            }
+            operation.setTags(List.of(tag));
 
             Class<?> requestType = List.of(handlerMethod.getMethodParameters()).stream()
                     .filter(parameter -> parameter.hasParameterAnnotation(RequestBody.class))
@@ -209,23 +282,31 @@ public class OpenApiConfig {
     }
 
     private static String tagFor(Class<?> controllerType) {
-        String packageName = controllerType.getPackageName();
-        if (packageName.contains(".identity.")) {
-            return "Authentication and Administration";
-        }
-        if (packageName.contains(".patient.")) {
-            return "Patient";
-        }
-        if (packageName.contains(".appointment.")) {
-            return "Appointments";
-        }
-        if (packageName.contains(".scheduling.")) {
-            return "Doctor Scheduling";
-        }
-        if (packageName.contains(".queue.")) {
-            return "Doctor Queue";
-        }
-        return "Doctors";
+        return switch (controllerType.getSimpleName()) {
+            case "AuthController", "IdentityEmailController" -> "Authentication";
+            case "PatientController", "PatientSummaryController" -> "Patient Profile";
+            case "MedicalHistoryController", "MedicalProfileController" ->
+                    "Patient Medical History";
+            case "PatientHistoryAccessGrantController" -> "Patient History Access";
+            case "AppointmentController" -> "Patient Appointments";
+            case "PatientConsultationHistoryController" -> "Patient Consultations";
+            case "PatientQueueController" -> "Patient Queue";
+            case "DoctorDirectoryController" -> "Doctor Directory";
+            case "DoctorAvailabilityController" -> "Doctor Availability";
+            case "DoctorController" -> "Doctor Profile";
+            case "DoctorAppointmentController" -> "Doctor Appointments";
+            case "DoctorQueueController" -> "Doctor Queue";
+            case "DoctorScheduleController", "DoctorScheduleExceptionController" ->
+                    "Doctor Scheduling";
+            case "DoctorClinicalRecordController",
+                    "DoctorConsultationVitalsController",
+                    "DoctorPrescriptionController" -> "Doctor Consultations";
+            case "DoctorAiSummaryController",
+                    "DoctorPatientHistorySummaryController" -> "AI Assistance";
+            case "AdminUserController", "AdminDoctorController" -> "Administration";
+            case "AdminNotificationController" -> "Notifications";
+            default -> "Administration";
+        };
     }
 
     private static Object parameterExample(String name) {

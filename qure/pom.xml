@@ -58,6 +58,11 @@
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>3.2.1</version>
         </dependency>
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations</artifactId>
+            <version>3.0.0</version>
+        </dependency>
 
         <!-- Database and ORM -->
         <dependency>

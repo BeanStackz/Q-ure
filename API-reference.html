@@ -1,0 +1,1425 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="Q-ure REST API reference with endpoint groups, request examples, and interactive Swagger UI."
+    >
+    <title>Q-ure API Reference</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231f7a55'/%3E%3Cpath d='M32 14v36M14 32h36' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E"
+    >
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #183329;
+        --muted: #46594e;
+        --green: #23845c;
+        --green-dark: #176744;
+        --line: #d3ded6;
+        --paper: #ffffff;
+        --wash: #f4f8f4;
+        --code: #eef2ee;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-width: 320px;
+        margin: 0;
+        background: var(--wash);
+        color: var(--ink);
+      }
+
+      a {
+        color: inherit;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      .topbar {
+        position: sticky;
+        z-index: 3;
+        top: 0;
+        display: flex;
+        min-height: 72px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 12px clamp(16px, 4vw, 48px);
+        border-bottom: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(14px);
+      }
+
+      .brand {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 11px;
+        color: var(--ink);
+        font-size: 19px;
+        font-weight: 720;
+        letter-spacing: -0.5px;
+        text-decoration: none;
+      }
+
+      .brand-mark {
+        display: grid;
+        width: 36px;
+        height: 36px;
+        place-items: center;
+        border-radius: 11px;
+        background: var(--green);
+        color: white;
+      }
+
+      .brand-mark svg {
+        width: 24px;
+        height: 24px;
+      }
+
+      .topbar-tools {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 12px;
+      }
+
+      .search {
+        width: min(34vw, 340px);
+        min-height: 40px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        outline: none;
+        background: #fbfdfb;
+        color: var(--ink);
+        font-size: 13px;
+      }
+
+      .search:focus {
+        border-color: #80b49a;
+        box-shadow: 0 0 0 3px rgba(35, 132, 92, 0.1);
+      }
+
+      .swagger-link {
+        display: inline-flex;
+        min-height: 40px;
+        align-items: center;
+        justify-content: center;
+        padding: 0 14px;
+        border: 1px solid var(--green);
+        border-radius: 9px;
+        background: var(--green);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 650;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .swagger-link[hidden] {
+        display: none;
+      }
+
+      .swagger-link:hover {
+        background: var(--green-dark);
+      }
+
+      .layout {
+        display: grid;
+        width: min(1500px, 100%);
+        min-height: calc(100vh - 72px);
+        grid-template-columns: 290px minmax(0, 1fr);
+        margin-inline: auto;
+      }
+
+      .sidebar {
+        position: sticky;
+        top: 72px;
+        height: calc(100vh - 72px);
+        overflow: auto;
+        padding: 22px 14px 28px 20px;
+        border-right: 1px solid var(--line);
+        background: #fbfdfb;
+      }
+
+      .sidebar-label {
+        margin: 0 0 12px 8px;
+        color: #52645a;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .folder {
+        margin: 3px 0;
+      }
+
+      .folder summary {
+        display: flex;
+        min-height: 38px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 7px 9px;
+        border-radius: 7px;
+        color: #263d31;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 650;
+        list-style: none;
+      }
+
+      .folder summary::-webkit-details-marker,
+      .endpoint summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .folder summary::before {
+        width: 13px;
+        color: #789087;
+        content: "▸";
+        font-size: 12px;
+      }
+
+      .folder[open] > summary::before {
+        content: "▾";
+      }
+
+      .folder summary:hover,
+      .folder summary:focus-visible {
+        background: #edf5ef;
+        outline: none;
+      }
+
+      .folder-name {
+        flex: 1;
+      }
+
+      .folder-count {
+        color: #52645a;
+        font-size: 10px;
+        font-weight: 500;
+      }
+
+      .folder-links {
+        display: grid;
+        gap: 2px;
+        margin: 2px 0 8px 13px;
+        padding-left: 9px;
+        border-left: 1px solid #dfe8e1;
+      }
+
+      .folder-links a {
+        display: grid;
+        min-width: 0;
+        gap: 3px;
+        padding: 7px 8px;
+        border-radius: 6px;
+        color: #40564a;
+        font-size: 12px;
+        text-decoration: none;
+      }
+
+      .folder-links a:hover,
+      .folder-links a:focus-visible {
+        background: #edf5ef;
+        color: var(--green-dark);
+        outline: none;
+      }
+
+      .folder-links code {
+        overflow: hidden;
+        color: #405449;
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .nav-endpoint {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+      }
+
+      .nav-method {
+        color: var(--green-dark);
+        font-size: 10px;
+        font-weight: 800;
+      }
+
+      .content {
+        min-width: 0;
+        padding: clamp(20px, 4vw, 48px);
+      }
+
+      .intro {
+        overflow: hidden;
+        padding: clamp(24px, 4vw, 42px);
+        border: 1px solid #dce9df;
+        border-radius: 16px;
+        background:
+          radial-gradient(circle at 88% 18%, rgba(116, 179, 137, 0.18), transparent 28%),
+          linear-gradient(130deg, #fff 0%, #f1f8f2 100%);
+      }
+
+      .eyebrow {
+        margin: 0 0 10px;
+        color: var(--green-dark);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        color: var(--ink);
+        font-size: clamp(30px, 5vw, 48px);
+        font-weight: 720;
+        letter-spacing: -1.8px;
+        line-height: 1.08;
+      }
+
+      .intro-copy {
+        max-width: 740px;
+        margin: 14px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.75;
+      }
+
+      .intro-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 9px;
+        margin-top: 21px;
+      }
+
+      .pill {
+        display: inline-flex;
+        min-height: 27px;
+        align-items: center;
+        padding: 0 10px;
+        border: 1px solid #dce8df;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.75);
+        color: #52665a;
+        font-size: 10px;
+        font-weight: 650;
+      }
+
+      .live-status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 18px 0 0;
+        color: #4a5d51;
+        font-size: 13px;
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        flex: none;
+        border-radius: 50%;
+        background: #9aa89f;
+      }
+
+      .status-dot.is-live {
+        background: #269565;
+        box-shadow: 0 0 0 3px rgba(38, 149, 101, 0.12);
+      }
+
+      .section-heading {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 15px;
+        margin: 34px 0 12px;
+        scroll-margin-top: 95px;
+      }
+
+      .section-heading h2 {
+        margin: 0;
+        font-size: 19px;
+        font-weight: 700;
+        letter-spacing: -0.4px;
+      }
+
+      .section-heading p {
+        margin: 5px 0 0;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.6;
+      }
+
+      .section-count {
+        flex: none;
+        color: #52645a;
+        font-size: 12px;
+      }
+
+      .endpoint-list {
+        display: grid;
+        gap: 9px;
+      }
+
+      .endpoint {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--paper);
+        box-shadow: 0 3px 10px rgba(32, 63, 45, 0.025);
+        scroll-margin-top: 95px;
+      }
+
+      .endpoint[open] {
+        border-color: #cadfd0;
+        box-shadow: 0 8px 22px rgba(32, 63, 45, 0.06);
+      }
+
+      .endpoint summary {
+        display: grid;
+        min-height: 60px;
+        grid-template-columns: 70px minmax(0, 1fr) auto 16px;
+        align-items: center;
+        gap: 13px;
+        padding: 10px 15px;
+        cursor: pointer;
+        list-style: none;
+      }
+
+      .endpoint summary::after {
+        color: #84948a;
+        content: "+";
+        font-size: 18px;
+        text-align: center;
+      }
+
+      .endpoint[open] summary::after {
+        content: "−";
+      }
+
+      .method {
+        display: inline-flex;
+        min-width: 58px;
+        min-height: 25px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 5px;
+        background: #edf5ef;
+        color: #206b49;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        font-weight: 850;
+      }
+
+      .method-post {
+        background: #eef4ff;
+        color: #345b99;
+      }
+
+      .method-put,
+      .method-patch {
+        background: #fff5e7;
+        color: #98621b;
+      }
+
+      .method-delete {
+        background: #fff0ef;
+        color: #a3423c;
+      }
+
+      .endpoint-main {
+        display: grid;
+        min-width: 0;
+        gap: 4px;
+      }
+
+      .endpoint-main code {
+        overflow-wrap: anywhere;
+        color: #203d30;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 11px;
+      }
+
+      .endpoint-summary {
+        overflow: hidden;
+        color: #405449;
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .auth-badge {
+        padding: 5px 7px;
+        border: 1px solid #e6ebe7;
+        border-radius: 5px;
+        color: #405449;
+        font-size: 11px;
+        font-weight: 650;
+        white-space: nowrap;
+      }
+
+      .endpoint-body {
+        display: grid;
+        gap: 17px;
+        padding: 0 18px 18px;
+        border-top: 1px solid #edf1ed;
+      }
+
+      .endpoint-description {
+        margin: 16px 0 0;
+        color: #405449;
+        font-size: 14px;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+      }
+
+      .detail-block {
+        min-width: 0;
+      }
+
+      .detail-block h3 {
+        margin: 0 0 8px;
+        color: #354b3f;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .detail-block h4 {
+        margin: 12px 0 8px;
+        color: #354b3f;
+        font-size: 12px;
+      }
+
+      .response-example {
+        margin-top: 12px;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fbfdfb;
+      }
+
+      .field-list,
+      .response-list {
+        display: grid;
+        gap: 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .field-list li,
+      .response-list li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 7px;
+        color: #354b3f;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .field-list code,
+      .response-code {
+        color: #1d6444;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .required {
+        color: #aa4841;
+        font-size: 11px;
+      }
+
+      .empty-detail {
+        margin: 0;
+        color: #52645a;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      pre {
+        max-width: 100%;
+        overflow: auto;
+        margin: 0;
+        padding: 13px;
+        border: 1px solid #e5ebe6;
+        border-radius: 8px;
+        background: var(--code);
+        color: #33493d;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.65;
+        tab-size: 2;
+      }
+
+      .auth-note,
+      .response-note {
+        margin: 28px 0 0;
+        padding: 16px 18px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fff;
+        color: #46594e;
+        font-size: 13px;
+        line-height: 1.75;
+      }
+
+      .auth-note h2,
+      .response-note h2 {
+        margin: 0 0 7px;
+        color: var(--ink);
+        font-size: 13px;
+      }
+
+      .auth-note p,
+      .response-note p {
+        margin: 5px 0;
+      }
+
+      .auth-note code,
+      .response-note code {
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: var(--code);
+        color: #365747;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      .footer {
+        margin: 32px 0 8px;
+        color: #52645a;
+        font-size: 12px;
+        line-height: 1.7;
+        text-align: center;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      @media (min-width: 1200px) {
+        .layout {
+          width: min(1920px, 100%);
+          grid-template-columns: 330px minmax(0, 1fr);
+        }
+
+        .sidebar {
+          padding: 28px 18px 34px 24px;
+        }
+
+        .sidebar-label,
+        .folder-count,
+        .section-count,
+        .eyebrow {
+          font-size: 12px;
+        }
+
+        .folder summary {
+          font-size: 14px;
+        }
+
+        .folder-links a {
+          font-size: 13px;
+        }
+
+        .folder-links code {
+          font-size: 12px;
+        }
+
+        .nav-method {
+          font-size: 11px;
+        }
+
+        .content {
+          padding: clamp(36px, 4vw, 72px);
+        }
+
+        .brand {
+          font-size: 21px;
+        }
+
+        .search {
+          font-size: 15px;
+        }
+
+        .swagger-link {
+          font-size: 14px;
+        }
+
+        .intro-copy {
+          font-size: 16px;
+        }
+
+        .live-status {
+          font-size: 14px;
+        }
+
+        .pill {
+          font-size: 12px;
+        }
+
+        .section-heading h2 {
+          font-size: 23px;
+        }
+
+        .section-heading p {
+          font-size: 14px;
+        }
+
+        .endpoint summary {
+          min-height: 70px;
+        }
+
+        .endpoint-main code {
+          font-size: 14px;
+        }
+
+        .endpoint-summary {
+          font-size: 13px;
+        }
+
+        .method {
+          font-size: 12px;
+        }
+
+        .auth-badge {
+          font-size: 12px;
+        }
+
+        .endpoint-description,
+        .field-list li,
+        .response-list li,
+        .empty-detail {
+          font-size: 15px;
+        }
+
+        .detail-block h3 {
+          font-size: 12px;
+        }
+
+        .detail-block h4 {
+          font-size: 14px;
+        }
+
+        .field-list code,
+        .response-code {
+          font-size: 13px;
+        }
+
+        pre {
+          font-size: 13px;
+        }
+
+        .auth-note,
+        .response-note {
+          font-size: 15px;
+        }
+
+        .auth-note h2,
+        .response-note h2 {
+          font-size: 16px;
+        }
+
+        .footer {
+          font-size: 13px;
+        }
+      }
+
+      @media (min-width: 1700px) {
+        .layout {
+          grid-template-columns: 370px minmax(0, 1fr);
+        }
+
+        .endpoint-main code {
+          font-size: 15px;
+        }
+
+        .endpoint-description,
+        .field-list li,
+        .response-list li,
+        .empty-detail {
+          font-size: 16px;
+        }
+
+        pre {
+          font-size: 14px;
+        }
+      }
+
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 250px minmax(0, 1fr);
+        }
+
+        .sidebar {
+          padding-left: 12px;
+        }
+
+        .content {
+          padding: 22px;
+        }
+
+        .endpoint summary {
+          grid-template-columns: 62px minmax(0, 1fr) auto 14px;
+          gap: 9px;
+          padding-inline: 11px;
+        }
+      }
+
+      @media (max-width: 680px) {
+        .topbar {
+          position: static;
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 11px;
+          padding-block: 12px;
+        }
+
+        .topbar-tools {
+          width: 100%;
+          justify-content: stretch;
+        }
+
+        .search {
+          width: auto;
+          min-width: 0;
+          flex: 1;
+        }
+
+        .layout {
+          display: flex;
+          flex-direction: column;
+        }
+
+        .sidebar {
+          position: static;
+          width: 100%;
+          height: auto;
+          max-height: 300px;
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+        }
+
+        .content {
+          padding: 18px 14px 34px;
+        }
+
+        .intro {
+          border-radius: 12px;
+        }
+
+        .endpoint summary {
+          grid-template-columns: 56px minmax(0, 1fr) 14px;
+        }
+
+        .endpoint summary .auth-badge {
+          grid-column: 2;
+          grid-row: 2;
+          justify-self: start;
+        }
+
+        .endpoint summary::after {
+          grid-column: 3;
+          grid-row: 1 / span 2;
+        }
+      }
+
+      @media (max-width: 420px) {
+        .swagger-link {
+          padding-inline: 10px;
+          font-size: 11px;
+        }
+
+        .endpoint summary {
+          grid-template-columns: 52px minmax(0, 1fr) 12px;
+          gap: 7px;
+        }
+
+        .method {
+          min-width: 48px;
+          font-size: 9px;
+        }
+
+        .endpoint-main code {
+          font-size: 10px;
+        }
+
+        .auth-badge {
+          font-size: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="Q-ure API Reference home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path
+              d="M20 3.5a16.5 16.5 0 1 0 11.67 4.83"
+              stroke="currentColor"
+              stroke-width="4"
+              stroke-linecap="round"
+            />
+            <path
+              d="M20 12v16M12 20h16"
+              stroke="currentColor"
+              stroke-width="3.5"
+              stroke-linecap="round"
+            />
+          </svg>
+        </span>
+        <span>Q-ure API Reference</span>
+      </a>
+      <div class="topbar-tools">
+        <input
+          class="search"
+          id="search"
+          type="search"
+          placeholder="Search endpoints…"
+          aria-label="Search API endpoints"
+        >
+        <a
+          class="swagger-link"
+          id="swagger-link"
+          href="http://localhost:8080/swagger-ui/index.html"
+          target="_blank"
+          rel="noopener"
+        >Open Swagger UI</a>
+      </div>
+    </header>
+
+    <div class="layout" id="top">
+      <aside class="sidebar" aria-label="Endpoint groups">
+        <p class="sidebar-label">API folders</p>
+        <nav id="navigation"></nav>
+      </aside>
+
+      <main class="content">
+        <section class="intro">
+          <p class="eyebrow">REST API · VERSION 1</p>
+          <h1>Q-ure API</h1>
+          <p class="intro-copy">
+            API reference for patient booking, medical records, doctor
+            workflows, scheduling, and administration. Expand an endpoint for
+            request fields and response information. Use Swagger UI to
+            authenticate and try requests against a running backend.
+          </p>
+          <div class="intro-meta">
+            <span class="pill">Base path /api/v1</span>
+            <span class="pill">JSON request and response bodies</span>
+            <span class="pill">JWT bearer authentication</span>
+          </div>
+          <p class="live-status" id="live-status" role="status" aria-live="polite">
+            <span class="status-dot" id="status-dot"></span>
+            Loading endpoint specification…
+          </p>
+        </section>
+
+        <section class="auth-note" aria-labelledby="auth-heading">
+          <h2 id="auth-heading">Authentication</h2>
+          <p>
+            Protected endpoints require
+            <code>Authorization: Bearer &lt;access-token&gt;</code>. Endpoint
+            folders show the required role where known. Registration, login,
+            refresh, email verification, password recovery, and logout are
+            public; Swagger UI supports bearer-token authorization.
+          </p>
+        </section>
+
+        <div id="endpoint-content"></div>
+
+        <section class="response-note" aria-labelledby="response-heading">
+          <h2 id="response-heading">Responses and errors</h2>
+          <p>
+            JSON endpoints may return an API envelope, a raw DTO, or
+            <code>204 No Content</code>. GET operations show DTO response
+            fields with a generated demo body when a response schema exists.
+            Server-sent queue events use <code>text/event-stream</code>.
+          </p>
+          <p>
+            The page includes an offline OpenAPI snapshot with DTO fields and
+            generated request/response examples. Keep <code>openapi.json</code>
+            beside this page and serve both over HTTP or HTTPS; browsers block
+            JSON fetches from a <code>file://</code> page. When configured, the
+            page can refresh from <code>/v3/api-docs</code>.
+          </p>
+        </section>
+
+        <footer class="footer">
+          With the backend running, refresh <code>openapi.json</code> using
+          <code>.\scripts\update-api-reference.ps1</code>.
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      "use strict";
+
+      let groups = [];
+
+
+
+      const methods = new Set(["get", "post", "put", "patch", "delete"]);
+      const navigation = document.getElementById("navigation");
+      const content = document.getElementById("endpoint-content");
+      const search = document.getElementById("search");
+      const statusText = document.getElementById("live-status");
+      const statusDot = document.getElementById("status-dot");
+      const swaggerLink = document.getElementById("swagger-link");
+
+      function apiBase() {
+        const configuredBase = new URLSearchParams(location.search).get("apiBase");
+        if (configuredBase) return configuredBase.replace(/\/+$/, "");
+
+        const isLocalFrontend =
+          ["localhost", "127.0.0.1"].includes(location.hostname)
+          && location.port !== "8080";
+        return location.protocol === "file:" || isLocalFrontend
+          ? "http://localhost:8080"
+          : location.hostname === "localhost" && location.port === "8080"
+            ? location.origin
+            : null;
+      }
+
+      const backendBase = apiBase();
+      if (backendBase) {
+        swaggerLink.href = `${backendBase}/swagger-ui/index.html`;
+      } else {
+        swaggerLink.hidden = true;
+      }
+
+      function slug(value) {
+        return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      }
+
+      function node(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text !== undefined) element.textContent = text;
+        return element;
+      }
+
+      function getExample(media) {
+        if (!media) return undefined;
+        if (media.example !== undefined) return media.example;
+        if (media.examples) {
+          const first = Object.values(media.examples)[0];
+          if (first && typeof first === "object" && "value" in first) {
+            return first.value;
+          }
+        }
+        return undefined;
+      }
+
+      function resolveSchema(schema, spec) {
+        if (!schema || !schema.$ref || !spec?.components?.schemas) return schema;
+        const key = schema.$ref.replace(/^#\/components\/schemas\//, "");
+        return spec?.components?.schemas?.[key] || schema;
+      }
+
+      function sampleFromSchema(
+        schema,
+        spec,
+        depth = 0,
+        seen = new Set(),
+        propertyName = "",
+      ) {
+        if (!schema || depth > 6) return "demo";
+        const resolved = resolveSchema(schema, spec);
+        if (resolved !== schema && seen.has(schema.$ref)) return "demo";
+        const nextSeen = new Set(seen);
+        if (schema.$ref) nextSeen.add(schema.$ref);
+
+        if (resolved.example !== undefined) return resolved.example;
+        if (resolved.default !== undefined) return resolved.default;
+        if (Array.isArray(resolved.enum) && resolved.enum.length) return resolved.enum[0];
+        if (resolved.allOf?.length) {
+          return resolved.allOf.reduce((result, part) => ({
+            ...result,
+            ...(sampleFromSchema(part, spec, depth + 1, nextSeen, propertyName) || {}),
+          }), {});
+        }
+        if (resolved.oneOf?.length || resolved.anyOf?.length) {
+          return sampleFromSchema(
+            (resolved.oneOf || resolved.anyOf)[0],
+            spec,
+            depth + 1,
+            nextSeen,
+            propertyName,
+          );
+        }
+        if (resolved.type === "array") {
+          return [sampleFromSchema(
+            resolved.items,
+            spec,
+            depth + 1,
+            nextSeen,
+            propertyName,
+          )];
+        }
+        if (resolved.type === "object" || resolved.properties) {
+          return Object.fromEntries(
+            Object.entries(resolved.properties || {}).map(([name, property]) => [
+              name,
+              sampleFromSchema(property, spec, depth + 1, nextSeen, name),
+            ]),
+          );
+        }
+        if (resolved.type === "integer") return 1;
+        if (resolved.type === "number") return 1.0;
+        if (resolved.type === "boolean") return true;
+        if (resolved.format === "date") return "2026-12-15";
+        if (resolved.format === "date-time") return "2026-12-15T10:00:00+05:30";
+        if (resolved.format === "uuid") return "00000000-0000-4000-8000-000000000001";
+        if (resolved.format === "email") return "demo@example.com";
+        const field = propertyName.toLowerCase();
+        if (field === "firstname") return "Jordan";
+        if (field === "lastname") return "Taylor";
+        if (field === "displayname") return "Dr. Alex Morgan";
+        if (field.includes("phone")) return "+15551234567";
+        if (field.includes("address")) return "100 Example Street";
+        if (field === "city") return "Example City";
+        if (field === "state") return "CA";
+        if (field.includes("postal") || field.includes("zip")) return "90001";
+        return "demo";
+      }
+
+      function exampleFor(mediaType, schema, spec) {
+        const explicit = getExample(mediaType);
+        return explicit !== undefined
+          ? explicit
+          : sampleFromSchema(schema, spec);
+      }
+
+      function appendJsonExample(container, title, value) {
+        container.append(node("h4", "", title));
+        const pre = node("pre");
+        pre.textContent = JSON.stringify(value, null, 2);
+        container.append(pre);
+      }
+
+      function renderFields(container, schema, spec, required = []) {
+        const resolved = resolveSchema(schema, spec);
+        if (!resolved?.properties) {
+          container.append(node("p", "empty-detail", "No fields are defined for this schema."));
+          return;
+        }
+        const list = node("ul", "field-list");
+        Object.entries(resolved.properties).forEach(([name, property]) => {
+          const item = node("li");
+          item.append(node("code", "", name));
+          const type = property.format
+            ? `${property.type || "string"} · ${property.format}`
+            : property.type || (property.$ref ? property.$ref.split("/").pop() : "object");
+          item.append(node("span", "", type));
+          if (required.includes(name)) item.append(node("span", "required", "required"));
+          if (Array.isArray(property.enum)) {
+            item.append(node("span", "", `(${property.enum.join(", ")})`));
+          }
+          list.append(item);
+        });
+        container.append(list);
+      }
+
+      function renderOperationDetails(endpoint, liveOperation, spec) {
+        const body = node("div", "endpoint-body");
+        const description =
+          liveOperation?.description ||
+          `Use this ${endpoint[0]} operation to ${endpoint[2].toLowerCase()}.`;
+        body.append(node("p", "endpoint-description", description));
+
+        if (liveOperation?.parameters?.length) {
+          const block = node("section", "detail-block");
+          block.append(node("h3", "", "Parameters"));
+          const list = node("ul", "field-list");
+          liveOperation.parameters.forEach((parameter) => {
+            const item = node("li");
+            item.append(node("code", "", `${parameter.name} · ${parameter.in}`));
+            const schema = resolveSchema(parameter.schema, spec);
+            item.append(node("span", "", schema?.type || "value"));
+            if (parameter.required) item.append(node("span", "required", "required"));
+            if (parameter.description) {
+              item.append(node("span", "", parameter.description));
+            }
+            list.append(item);
+          });
+          block.append(list);
+          body.append(block);
+        }
+
+        const requestContent = liveOperation?.requestBody?.content;
+        if (requestContent) {
+          const mediaType = requestContent["application/json"] || Object.values(requestContent)[0];
+          const requestBlock = node("section", "detail-block");
+          requestBlock.append(node("h3", "", "Request body"));
+          const schema = resolveSchema(mediaType?.schema, spec);
+          renderFields(
+            requestBlock,
+            schema,
+            spec,
+            schema?.required || [],
+          );
+          if (schema || getExample(mediaType) !== undefined) {
+            appendJsonExample(
+              requestBlock,
+              "Demo request",
+              exampleFor(mediaType, schema, spec),
+            );
+          }
+          body.append(requestBlock);
+        } else {
+          const noBody = node("section", "detail-block");
+          noBody.append(node("h3", "", "Request body"));
+          noBody.append(node("p", "empty-detail", "No JSON body is required."));
+          body.append(noBody);
+        }
+
+        if (liveOperation?.responses) {
+          const responseBlock = node("section", "detail-block");
+          responseBlock.append(node("h3", "", "Responses"));
+          const list = node("ul", "response-list");
+          Object.entries(liveOperation.responses).forEach(([code, response]) => {
+            const item = node("li");
+            item.append(node("code", "response-code", code));
+            item.append(node("span", "", response.description || "Response"));
+            list.append(item);
+            const responseContent = response.content;
+            if (responseContent) {
+              const mediaType =
+                responseContent["application/json"] ||
+                Object.values(responseContent)[0];
+              if (mediaType?.schema || getExample(mediaType) !== undefined) {
+                const schema = resolveSchema(mediaType.schema, spec);
+                const exampleBlock = node("section", "response-example");
+                exampleBlock.append(node("h3", "", `${code} response`));
+                renderFields(
+                  exampleBlock,
+                  schema,
+                  spec,
+                  schema?.required || [],
+                );
+                appendJsonExample(
+                  exampleBlock,
+                  "Demo response",
+                  exampleFor(mediaType, schema, spec),
+                );
+                responseBlock.append(exampleBlock);
+              }
+            }
+          });
+          responseBlock.append(list);
+          body.append(responseBlock);
+        }
+
+        return body;
+      }
+
+      function render() {
+        navigation.replaceChildren();
+        content.replaceChildren();
+
+        groups.forEach((group) => {
+          const groupId = slug(group.name);
+          const folder = node("details", "folder");
+          folder.open = true;
+          const summary = node("summary");
+          summary.append(node("span", "folder-name", group.name));
+          summary.append(node("span", "folder-count", String(group.endpoints.length)));
+          folder.append(summary);
+
+          const links = node("div", "folder-links");
+          const section = node("section");
+          section.id = groupId;
+          const heading = node("div", "section-heading");
+          const headingText = node("div");
+          headingText.append(node("h2", "", group.name));
+          headingText.append(node("p", "", group.description));
+          heading.append(headingText);
+          heading.append(node("span", "section-count", `${group.endpoints.length} endpoints`));
+          section.append(heading);
+          const endpointList = node("div", "endpoint-list");
+
+          group.endpoints.forEach((endpoint) => {
+            const [method, path, summaryText, access] = endpoint;
+            const endpointId = `${groupId}-${slug(method)}-${slug(path)}`;
+            const navLink = node("a");
+            navLink.href = `#${endpointId}`;
+            const navMethod = node("span", "nav-method", method);
+            const navPath = node("code", "", path);
+            navLink.append(node("span", "nav-endpoint"));
+            navLink.firstChild.append(navMethod, navPath);
+            links.append(navLink);
+
+            const card = node("details", "endpoint");
+            card.id = endpointId;
+            card.dataset.search = `${method} ${path} ${summaryText} ${access} ${group.name}`.toLowerCase();
+            const cardSummary = node("summary");
+            const methodBadge = node("span", `method method-${method.toLowerCase()}`, method);
+            const endpointMain = node("span", "endpoint-main");
+            endpointMain.append(
+              node("code", "", path),
+              node("span", "endpoint-summary", summaryText),
+            );
+            cardSummary.append(
+              methodBadge,
+              endpointMain,
+              node("span", "auth-badge", access),
+            );
+            card.append(cardSummary);
+
+            const key = `${method.toLowerCase()} ${path}`;
+            card.append(
+              renderOperationDetails(endpoint, liveOperations.get(key), liveSpec),
+            );
+            endpointList.append(card);
+          });
+
+          folder.append(links);
+          navigation.append(folder);
+          section.append(endpointList);
+          content.append(section);
+        });
+      }
+
+      let liveOperations = new Map();
+      let liveSpec = null;
+
+      function mergeOpenApiSpec(spec) {
+        liveSpec = spec;
+        liveOperations = new Map();
+        const groupsByName = new Map(
+          (spec.tags || []).map((tag) => [
+            tag.name,
+            {
+              name: tag.name,
+              description: tag.description || `Operations in the ${tag.name} API.`,
+              endpoints: [],
+            },
+          ]),
+        );
+
+        Object.entries(spec.paths || {}).forEach(([path, pathItem]) => {
+          Object.entries(pathItem || {}).forEach(([method, operation]) => {
+            if (!methods.has(method.toLowerCase())) return;
+            const normalizedMethod = method.toUpperCase();
+            const key = `${method.toLowerCase()} ${path}`;
+            liveOperations.set(key, operation);
+            const tag = operation.tags?.[0] || "Other";
+            let group = groupsByName.get(tag);
+            if (!group) {
+              group = {
+                name: tag,
+                description: `Operations in the ${tag} API.`,
+                endpoints: [],
+              };
+              groupsByName.set(tag, group);
+            }
+            const access = operation.security?.length === 0
+              ? "Public"
+              : path.startsWith("/api/v1/admin/")
+                ? "ADMIN"
+                : path.includes("/doctors/me/")
+                  ? "DOCTOR"
+                  : path.includes("/patients/me/")
+                    || path.startsWith("/api/v1/doctors/")
+                    ? "PATIENT"
+                    : "JWT";
+            group.endpoints.push([
+              normalizedMethod,
+              path,
+              operation.summary || "API operation",
+              access,
+            ]);
+          });
+        });
+        groups = Array.from(groupsByName.values())
+          .filter((group) => group.endpoints.length > 0);
+      }
+
+      search.addEventListener("input", () => {
+        const query = search.value.trim().toLowerCase();
+        document.querySelectorAll(".endpoint").forEach((endpoint) => {
+          endpoint.classList.toggle(
+            "hidden",
+            Boolean(query) && !endpoint.dataset.search.includes(query),
+          );
+        });
+        document.querySelectorAll("#endpoint-content > section").forEach((section) => {
+          const visible = section.querySelector(".endpoint:not(.hidden)");
+          section.classList.toggle("hidden", Boolean(query) && !visible);
+        });
+      });
+
+      async function loadSpecification() {
+        try {
+          const response = await fetch(new URL("./openapi.json", location.href), {
+            headers: { Accept: "application/json" },
+          });
+          if (!response.ok) {
+            throw new Error(`openapi.json returned HTTP ${response.status}`);
+          }
+          const spec = await response.json();
+          if (!spec.paths || typeof spec.paths !== "object") {
+            throw new Error("openapi.json does not contain a paths object");
+          }
+
+          mergeOpenApiSpec(spec);
+          render();
+          statusText.lastChild.textContent =
+            `Offline OpenAPI snapshot · ${liveOperations.size} operations`;
+        } catch (error) {
+          statusText.lastChild.textContent =
+            `Could not load openapi.json: ${error.message}`;
+          return;
+        }
+
+        if (!backendBase) return;
+
+        try {
+          const response = await fetch(`${backendBase}/v3/api-docs`, {
+            headers: { Accept: "application/json" },
+          });
+          if (!response.ok) {
+            throw new Error(`/v3/api-docs returned HTTP ${response.status}`);
+          }
+          mergeOpenApiSpec(await response.json());
+          render();
+          statusDot.classList.add("is-live");
+          statusText.lastChild.textContent =
+            `Live OpenAPI connected · ${liveOperations.size} operations`;
+        } catch (error) {
+          statusText.lastChild.textContent =
+            `Using offline snapshot · live API unavailable (${error.message})`;
+        }
+      }
+
+      loadSpecification();
+    </script>
+  </body>
+</html>

@@ -355,6 +355,44 @@ class DoctorVisitQueueWorkflowTest {
         assertEquals("NO_SHOW", noShowDetails.path("status").asString());
     }
 
+    @Test
+    void exposesCategorizedOpenApiDocumentWithoutAuthentication() throws Exception {
+        JsonNode openApi = objectMapper.readTree(
+                mockMvc.perform(get("/v3/api-docs"))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString()
+        );
+        assertEquals("Q-ure API", openApi.path("info").path("title").asString());
+        JsonNode consultationLookup = openApi
+                .path("paths")
+                .path("/api/v1/doctors/me/appointments/{appointmentId}/consultation")
+                .path("get");
+        assertFalse(consultationLookup.isMissingNode());
+        assertEquals(
+                "Doctor Appointments",
+                consultationLookup.path("tags").get(0).asString()
+        );
+        assertFalse(
+                consultationLookup.path("responses").path("200")
+                        .path("content").isMissingNode()
+        );
+        assertFalse(
+                consultationLookup.path("responses").path("200")
+                        .path("content").path("*/*").path("schema").isMissingNode()
+        );
+
+        JsonNode profileUpdate = openApi.path("paths")
+                .path("/api/v1/patients/me").path("put");
+        assertEquals(
+                "Jordan",
+                profileUpdate.path("requestBody").path("content")
+                        .path("application/json").path("example")
+                        .path("firstName").asString()
+        );
+    }
+
     private DoctorAccount createDoctor() throws Exception {
         String email = "doctor-" + UUID.randomUUID() + "@example.test";
         User user = new User(
