@@ -9,7 +9,9 @@ import {
   useNavigate,
 } from 'react-router-dom'
 import AccountPage from './AccountPage'
+import AppointmentBookingPage from './AppointmentBookingPage'
 import AuthPage from './AuthPage'
+import DoctorDirectoryPage from './DoctorDirectoryPage'
 import HomePage from './HomePage'
 import PatientProfilePage from './PatientProfilePage'
 import { AuthProvider } from './auth/AuthProvider'
@@ -45,6 +47,9 @@ function AccountRoute() {
   const [attempt, setAttempt] = useState(0)
   const [checking, setChecking] = useState(session?.role === 'PATIENT')
   const [error, setError] = useState('')
+  const [patientProfile, setPatientProfile] = useState<PatientProfile | null>(
+    null,
+  )
 
   useEffect(() => {
     if (role !== 'PATIENT') {
@@ -53,8 +58,11 @@ function AccountRoute() {
 
     let active = true
     authenticatedGet<PatientProfile>('/api/v1/patients/me')
-      .then(() => {
-        if (active) setChecking(false)
+      .then((profile) => {
+        if (active) {
+          setPatientProfile(profile)
+          setChecking(false)
+        }
       })
       .catch((requestError: unknown) => {
         if (!active) return
@@ -112,7 +120,7 @@ function AccountRoute() {
     )
   }
 
-  return <AccountPage />
+  return <AccountPage patientProfile={patientProfile} />
 }
 
 function PatientProfileRoute() {
@@ -121,6 +129,22 @@ function PatientProfileRoute() {
     return <Navigate to="/account" replace />
   }
   return <PatientProfilePage />
+}
+
+function DoctorDirectoryRoute() {
+  const { session } = useAuth()
+  if (session?.role !== 'PATIENT') {
+    return <Navigate to="/account" replace />
+  }
+  return <DoctorDirectoryPage />
+}
+
+function AppointmentBookingRoute() {
+  const { session } = useAuth()
+  if (session?.role !== 'PATIENT') {
+    return <Navigate to="/account" replace />
+  }
+  return <AppointmentBookingPage />
 }
 
 function App() {
@@ -136,6 +160,11 @@ function App() {
           <Route path="/reset-password" element={<AuthPage mode="reset" />} />
           <Route element={<ProtectedRoutes />}>
             <Route path="/account" element={<AccountRoute />} />
+            <Route path="/doctors" element={<DoctorDirectoryRoute />} />
+            <Route
+              path="/appointments/book/:doctorProfileId"
+              element={<AppointmentBookingRoute />}
+            />
             <Route
               path="/onboarding/profile"
               element={<PatientProfileRoute />}

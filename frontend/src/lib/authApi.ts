@@ -236,6 +236,14 @@ export function postWithAccessToken<T>(
   return requestJson<T>(`/api/v1/auth${path}`, 'POST', body, accessToken)
 }
 
+export function postJsonWithAccessToken<T>(
+  path: string,
+  body: unknown,
+  accessToken: string,
+): Promise<T> {
+  return requestJson<T>(path, 'POST', body, accessToken)
+}
+
 export function getWithAccessToken<T>(
   path: string,
   accessToken: string,
