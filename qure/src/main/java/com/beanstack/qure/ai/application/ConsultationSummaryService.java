@@ -1,0 +1,118 @@
+package com.beanstack.qure.ai.application;
+
+import com.beanstack.qure.ai.api.dto.ConsultationSummaryContent;
+import com.beanstack.qure.ai.context.ClinicalContextSanitizer;
+import com.beanstack.qure.ai.context.ConsultationAiContext;
+import com.beanstack.qure.ai.context.ConsultationContextBuilder;
+import com.beanstack.qure.ai.context.ConsultationContextFingerprint;
+import com.beanstack.qure.ai.prompt.ConsultationSummaryPrompt;
+import lombok.RequiredArgsConstructor;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class ConsultationSummaryService {
+
+    private final ChatClient chatClient;
+    private final ConsultationContextBuilder contextBuilder;
+    private final ClinicalContextSanitizer contextSanitizer;
+    private final ConsultationContextFingerprint fingerprint;
+    private final ConsultationSummaryPrompt summaryPrompt;
+    private final AiSummaryPersistenceService persistenceService;
+    private final ConsultationSummaryValidator summaryValidator;
+
+    public ConsultationSummaryDraft generate(
+            UUID doctorUserId,
+            UUID consultationId
+    ) {
+
+        // 1. Build authorized context.
+        ConsultationAiContext context =
+                contextBuilder.build(doctorUserId, consultationId);
+
+        // 2. Sanitize the context before model use.
+        ConsultationAiContext sanitizedContext =
+                contextSanitizer.sanitize(context);
+
+        // 3. Calculate fingerprint from the exact sanitized source.
+        String sourceFingerprint =
+                fingerprint.calculate(sanitizedContext);
+
+        // 4. Create a persisted generation record.
+        UUID generationId =
+                persistenceService.createPendingConsultationSummary(
+                        consultationId,
+                        sanitizedContext.patientProfileId(),
+                        sanitizedContext.doctorProfileId(),
+                        doctorUserId,
+                        sourceFingerprint,
+                        ConsultationSummaryPrompt.PROMPT_VERSION
+                );
+
+        // 5. Mark the generation as in progress.
+        persistenceService.markGenerating(generationId);
+
+        ConsultationSummaryContent content;
+
+        try {
+            // 6. Convert authorized context into model-facing input.
+            String userMessage =
+                    summaryPrompt.createUserMessage(summaryPrompt.toModelInput(
+                        sanitizedContext
+                    ));
+
+            // 7. Call Azure outside a database transaction.
+            content = chatClient.prompt()
+                    .system(summaryPrompt.systemPrompt())
+                    .user(userMessage)
+                    .call()
+                    .entity(
+                            ConsultationSummaryContent.class,
+                            spec -> spec.validateSchema()
+                    );
+
+            // 8. Validate the returned structured response.
+            summaryValidator.validate(content);
+
+        } catch (IllegalArgumentException exception) {
+
+            persistenceService.markFailed(
+                    generationId,
+                    "OUTPUT_VALIDATION_FAILED"
+            );
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "AI returned an invalid consultation summary"
+            );
+
+        } catch (Exception exception) {
+
+            persistenceService.markFailed(
+                    generationId,
+                    "MODEL_CALL_FAILED"
+            );
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Unable to generate consultation summary"
+            );
+        }
+
+        // 9. Persist the generated content as a reviewable draft.
+        persistenceService.markGenerated(generationId, content);
+
+        return new ConsultationSummaryDraft(
+                generationId,
+                consultationId,
+                sourceFingerprint,
+                ConsultationSummaryPrompt.PROMPT_VERSION,
+                content
+        );
+    }
+}

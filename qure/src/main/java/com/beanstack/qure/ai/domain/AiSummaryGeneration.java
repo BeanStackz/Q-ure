@@ -1,0 +1,78 @@
+package com.beanstack.qure.ai.domain;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import tools.jackson.databind.JsonNode;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(name = "ai_summary_generations")
+@Getter
+@Setter
+@NoArgsConstructor
+public class AiSummaryGeneration {
+
+    @Id
+    private UUID id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "summary_type", nullable = false)
+    private AiSummaryType summaryType;
+
+    @Column(name = "consultation_id")
+    private UUID consultationId;
+
+    @Column(name = "patient_profile_id", nullable = false)
+    private UUID patientProfileId;
+
+    @Column(name = "doctor_profile_id", nullable = false)
+    private UUID doctorProfileId;
+
+    @Column(name = "generated_by_user_id", nullable = false)
+    private UUID generatedByUserId;
+
+    @Column(name = "model_name", nullable = false)
+    private String modelName;
+
+    @Column(name = "prompt_version", nullable = false)
+    private String promptVersion;
+
+    @Column(name = "source_fingerprint", nullable = false)
+    private String sourceFingerprint;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "generation_status", nullable = false)
+    private AiGenerationStatus generationStatus;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "review_status")
+    private AiReviewStatus reviewStatus;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "summary_content", columnDefinition = "jsonb")
+    private JsonNode summaryContent;
+
+    @Column(name = "error_code")
+    private String errorCode;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
+
+    @Column(name = "reviewed_by_user_id")
+    private UUID reviewedByUserId;
+
+    @Column(name = "review_reason")
+    private String reviewReason;
+}
