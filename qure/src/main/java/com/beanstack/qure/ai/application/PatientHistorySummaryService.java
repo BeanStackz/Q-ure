@@ -1,5 +1,6 @@
 package com.beanstack.qure.ai.application;
 
+import com.beanstack.qure.ai.config.AiTokenBudgetProperties;
 import com.beanstack.qure.ai.patienthistory.PatientHistoryModelInput;
 import com.beanstack.qure.ai.patienthistory.PatientHistoryModelInputMapper;
 import com.beanstack.qure.ai.patienthistory.PatientHistorySummaryContent;
@@ -8,7 +9,10 @@ import com.beanstack.qure.ai.patienthistory.PatientHistorySummaryPrompt;
 import com.beanstack.qure.ai.patienthistory.PatientHistorySummaryValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.UUID;
@@ -24,6 +28,9 @@ public class PatientHistorySummaryService {
     private final PatientHistoryModelInputMapper inputMapper;
     private final PatientHistorySummaryValidator validator;
     private final AiSummaryPersistenceService persistenceService;
+    private final AiModelFailureClassifier failureClassifier;
+    private final AiTokenEstimator tokenEstimator;
+    private final AiTokenBudgetProperties tokenBudgetProperties;
 
     public PatientHistorySummaryDraft generate(
             UUID doctorUserId,
@@ -45,11 +52,24 @@ public class PatientHistorySummaryService {
             String clinicalData =
                     objectMapper.writeValueAsString(modelInput);
 
+            // Enforce the input-token budget before calling Azure.
+            tokenEstimator.requireWithinBudget(
+                    clinicalData,
+                    tokenBudgetProperties.getPatientHistoryMaxInputTokens()
+            );
+
             PatientHistorySummaryContent content = chatClient.prompt()
                     .system(PatientHistorySummaryPrompt.systemPrompt())
                     .user(user -> user
                             .text(PatientHistorySummaryPrompt.userPrompt())
                             .param("clinicalData", clinicalData)
+                    )
+                    .options(
+                            OpenAiChatOptions.builder()
+                                    .maxCompletionTokens(
+                                            tokenBudgetProperties
+                                                    .getPatientHistoryMaxOutputTokens()
+                                    )
                     )
                     .call()
                     .entity(
@@ -68,11 +88,29 @@ public class PatientHistorySummaryService {
                     content
             );
 
-        } catch (Exception exception) {
+        } catch (AiInputTokenBudgetExceededException exception) {
+
             try {
                 persistenceService.markFailed(
                         generationId,
-                        "PATIENT_HISTORY_SUMMARY_GENERATION_FAILED"
+                        "INPUT_TOKEN_BUDGET_EXCEEDED"
+                );
+            } catch (Exception persistenceException) {
+                exception.addSuppressed(persistenceException);
+            }
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONTENT_TOO_LARGE,
+                    "Patient history exceeds the permitted AI token budget"
+            );
+
+        } catch (Exception exception) {
+            String errorCode = failureClassifier.classify(exception);
+
+            try {
+                persistenceService.markFailed(
+                        generationId,
+                        errorCode
                 );
             } catch (Exception persistenceException) {
                 exception.addSuppressed(persistenceException);

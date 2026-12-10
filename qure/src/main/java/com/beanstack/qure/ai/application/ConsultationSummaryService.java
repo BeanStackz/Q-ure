@@ -1,6 +1,7 @@
 package com.beanstack.qure.ai.application;
 
 import com.beanstack.qure.ai.api.dto.ConsultationSummaryContent;
+import com.beanstack.qure.ai.config.AiTokenBudgetProperties;
 import com.beanstack.qure.ai.context.ClinicalContextSanitizer;
 import com.beanstack.qure.ai.context.ConsultationAiContext;
 import com.beanstack.qure.ai.context.ConsultationContextBuilder;
@@ -8,6 +9,7 @@ import com.beanstack.qure.ai.context.ConsultationContextFingerprint;
 import com.beanstack.qure.ai.prompt.ConsultationSummaryPrompt;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,6 +27,9 @@ public class ConsultationSummaryService {
     private final ConsultationSummaryPrompt summaryPrompt;
     private final AiSummaryPersistenceService persistenceService;
     private final ConsultationSummaryValidator summaryValidator;
+    private final AiModelFailureClassifier failureClassifier;
+    private final AiTokenEstimator tokenEstimator;
+    private final AiTokenBudgetProperties tokenBudgetProperties;
 
     public ConsultationSummaryDraft generate(
             UUID doctorUserId,
@@ -62,14 +67,27 @@ public class ConsultationSummaryService {
         try {
             // 6. Convert authorized context into model-facing input.
             String userMessage =
-                    summaryPrompt.createUserMessage(summaryPrompt.toModelInput(
-                        sanitizedContext
-                    ));
+                    summaryPrompt.createUserMessage(
+                            summaryPrompt.toModelInput(sanitizedContext)
+                    );
+
+            // Enforce the input-token budget before calling Azure.
+            tokenEstimator.requireWithinBudget(
+                    userMessage,
+                    tokenBudgetProperties.getConsultationMaxInputTokens()
+            );
 
             // 7. Call Azure outside a database transaction.
             content = chatClient.prompt()
                     .system(summaryPrompt.systemPrompt())
                     .user(userMessage)
+                    .options(
+                            OpenAiChatOptions.builder()
+                                    .maxCompletionTokens(
+                                            tokenBudgetProperties
+                                                    .getConsultationMaxOutputTokens()
+                                    )
+                    )
                     .call()
                     .entity(
                             ConsultationSummaryContent.class,
@@ -78,6 +96,18 @@ public class ConsultationSummaryService {
 
             // 8. Validate the returned structured response.
             summaryValidator.validate(content);
+
+        } catch (AiInputTokenBudgetExceededException exception) {
+
+            persistenceService.markFailed(
+                    generationId,
+                    "INPUT_TOKEN_BUDGET_EXCEEDED"
+            );
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONTENT_TOO_LARGE,
+                    "Consultation input exceeds the permitted AI token budget"
+            );
 
         } catch (IllegalArgumentException exception) {
 
@@ -93,9 +123,11 @@ public class ConsultationSummaryService {
 
         } catch (Exception exception) {
 
+            String errorCode = failureClassifier.classify(exception);
+
             persistenceService.markFailed(
                     generationId,
-                    "MODEL_CALL_FAILED"
+                    errorCode
             );
 
             throw new ResponseStatusException(

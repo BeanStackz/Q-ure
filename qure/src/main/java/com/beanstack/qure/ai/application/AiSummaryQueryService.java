@@ -2,18 +2,23 @@ package com.beanstack.qure.ai.application;
 
 import com.beanstack.qure.ai.api.dto.AiSummaryGenerationResponse;
 import com.beanstack.qure.ai.api.dto.AiSummarySourceResponse;
+import com.beanstack.qure.ai.domain.AiGenerationStatus;
+import com.beanstack.qure.ai.domain.AiSummaryFreshnessStatus;
 import com.beanstack.qure.ai.domain.AiSummaryGeneration;
 import com.beanstack.qure.ai.repository.AiSummaryGenerationRepository;
 import com.beanstack.qure.ai.repository.AiSummarySourceRepository;
 import com.beanstack.qure.doctor.domain.DoctorProfile;
 import com.beanstack.qure.doctor.domain.DoctorProfileStatus;
 import com.beanstack.qure.doctor.infrastructure.DoctorProfileRepository;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,11 +29,12 @@ public class AiSummaryQueryService {
     private final AiSummaryGenerationRepository generationRepository;
     private final AiSummarySourceRepository sourceRepository;
     private final DoctorProfileRepository doctorProfileRepository;
+    private final AiSummaryFreshnessService freshnessService;
 
     /**
      * General retrieval for both CONSULTATION and PATIENT_HISTORY summaries.
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public AiSummaryGenerationResponse getSummary(
             UUID doctorUserId,
             UUID generationId
@@ -62,13 +68,13 @@ public class AiSummaryQueryService {
             );
         }
 
-        return toResponse(generation);
+        return toResponse(generation, doctorUserId);
     }
 
     /**
      * Backward-compatible method for the existing consultation endpoint.
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public AiSummaryGenerationResponse getConsultationSummary(
             UUID doctorUserId,
             UUID generationId
@@ -77,7 +83,8 @@ public class AiSummaryQueryService {
     }
 
     private AiSummaryGenerationResponse toResponse(
-            AiSummaryGeneration generation
+            AiSummaryGeneration generation,
+            UUID doctorUserId
     ) {
         List<AiSummarySourceResponse> sources =
                 sourceRepository
@@ -92,6 +99,20 @@ public class AiSummaryQueryService {
                         ))
                         .toList();
 
+        AiSummaryFreshnessStatus freshnessStatus =
+                AiSummaryFreshnessStatus.NOT_APPLICABLE;
+
+        Instant freshnessCheckedAt = null;
+
+        if (generation.getGenerationStatus() == AiGenerationStatus.GENERATED) {
+            freshnessCheckedAt = Instant.now();
+
+            freshnessStatus = freshnessService.check(
+                    generation,
+                    doctorUserId
+            );
+        }
+
         return new AiSummaryGenerationResponse(
                 generation.getId(),
                 generation.getSummaryType(),
@@ -103,7 +124,9 @@ public class AiSummaryQueryService {
                 generation.getPromptVersion(),
                 generation.getCreatedAt(),
                 generation.getCompletedAt(),
-                sources
+                sources,
+                freshnessStatus,
+                freshnessCheckedAt
         );
     }
 }
