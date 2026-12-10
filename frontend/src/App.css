@@ -2907,6 +2907,18 @@ p {
   font-size: 10px;
 }
 
+.appointments-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.appointments-heading-actions .button {
+  min-height: 45px;
+  padding-inline: 16px;
+  font-size: 10px;
+}
+
 .profile-card {
   width: min(720px, 100%);
   margin: 48px auto 0;
@@ -3942,6 +3954,118 @@ p {
   font-size: 10px;
 }
 
+.patient-consultation-details .appointment-details-heading {
+  margin-bottom: 25px;
+}
+
+.patient-prescription {
+  padding-top: 21px;
+  border-top: 1px solid var(--line);
+}
+
+.patient-prescription-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.patient-prescription-heading .eyebrow {
+  margin-bottom: 7px;
+}
+
+.patient-prescription-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.patient-prescription-date {
+  margin: 7px 0 18px;
+  color: #7d8982;
+  font-size: 10px;
+}
+
+.patient-prescription-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.patient-prescription-list > li {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid #e9eee7;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.patient-prescription-item-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.patient-prescription-item-heading h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.patient-prescription-item-heading > span {
+  color: #687773;
+  font-size: 11px;
+}
+
+.patient-prescription-list dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.patient-prescription-list dl > div {
+  min-width: 0;
+}
+
+.patient-prescription-list dt {
+  margin-bottom: 4px;
+  color: #89958e;
+  font-size: 9px;
+}
+
+.patient-prescription-list dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.patient-prescription-instructions {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: #53625a;
+  font-size: 11px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.patient-prescription-instructions strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.patient-prescription-empty {
+  padding-bottom: 0;
+}
+
 .doctor-workspace-state {
   margin: 0;
   padding: 23px 10px;
@@ -4355,6 +4479,14 @@ p {
 .doctor-schedule-form input,
 .doctor-schedule-form select {
   width: 100%;
+  }
+
+  .appointments-heading-actions {
+  width: 100%;
+  }
+
+  .appointments-heading-actions .button {
+  flex: 1 1 140px;
   min-height: 42px;
   padding: 0 11px;
   border: 1px solid #dfe7df;

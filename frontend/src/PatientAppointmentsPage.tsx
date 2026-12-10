@@ -179,9 +179,14 @@ export default function PatientAppointmentsPage() {
             <h1>My appointments</h1>
             <p>Review upcoming visits and manage changes to your care.</p>
           </div>
-          <Link className="button" to="/doctors">
-            Find a doctor
-          </Link>
+          <div className="appointments-heading-actions">
+            <Link className="button button--outline" to="/consultations">
+              Visit history
+            </Link>
+            <Link className="button" to="/doctors">
+              Find a doctor
+            </Link>
+          </div>
         </div>
 
         <nav className="appointment-tabs" aria-label="Appointment categories">

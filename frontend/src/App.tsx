@@ -18,6 +18,7 @@ import DoctorSchedulePage from './DoctorSchedulePage'
 import DoctorWorkspacePage from './DoctorWorkspacePage'
 import HomePage from './HomePage'
 import PatientAppointmentsPage from './PatientAppointmentsPage'
+import PatientConsultationsPage from './PatientConsultationsPage'
 import PatientProfilePage from './PatientProfilePage'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/useAuth'
@@ -164,6 +165,14 @@ function PatientAppointmentsRoute() {
   return <PatientAppointmentsPage />
 }
 
+function PatientConsultationsRoute() {
+  const { session } = useAuth()
+  if (session?.role !== 'PATIENT') {
+    return <Navigate to="/account" replace />
+  }
+  return <PatientConsultationsPage />
+}
+
 function AppointmentDetailsRoute() {
   const { session } = useAuth()
   if (session?.role !== 'PATIENT') {
@@ -233,6 +242,10 @@ function App() {
             <Route
               path="/appointments/:appointmentId"
               element={<AppointmentDetailsRoute />}
+            />
+            <Route
+              path="/consultations/:consultationId?"
+              element={<PatientConsultationsRoute />}
             />
             <Route
               path="/onboarding/profile"

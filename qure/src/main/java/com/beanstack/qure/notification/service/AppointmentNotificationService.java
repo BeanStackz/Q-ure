@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import com.beanstack.qure.notification.application.NotificationOutboxService;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Map;
@@ -16,6 +17,7 @@ import java.util.UUID;
 public class AppointmentNotificationService {
 
     private final NotificationOutboxService notificationOutboxService;
+    private final ZoneId clinicZoneId;
 
     private static final DateTimeFormatter DISPLAY_FORMAT =
             DateTimeFormatter.ofPattern(
@@ -147,6 +149,6 @@ public class AppointmentNotificationService {
     }
 
     private String formatTime(OffsetDateTime dateTime) {
-        return dateTime.format(DISPLAY_FORMAT);
+        return dateTime.atZoneSameInstant(clinicZoneId).format(DISPLAY_FORMAT);
     }
 }

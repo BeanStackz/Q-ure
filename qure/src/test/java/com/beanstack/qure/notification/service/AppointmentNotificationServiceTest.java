@@ -4,6 +4,7 @@ import com.beanstack.qure.notification.application.NotificationOutboxService;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.UUID;
 
@@ -15,7 +16,10 @@ class AppointmentNotificationServiceTest {
     private final NotificationOutboxService outboxService =
             mock(NotificationOutboxService.class);
     private final AppointmentNotificationService service =
-            new AppointmentNotificationService(outboxService);
+            new AppointmentNotificationService(
+                    outboxService,
+                    ZoneId.of("Asia/Kolkata")
+            );
 
     @Test
     void enqueuesBookingConfirmationWithTemplatePayload() {
@@ -134,6 +138,41 @@ class AppointmentNotificationServiceTest {
                         "patientName", "Patient Name",
                         "doctorName", "Doctor Name",
                         "appointmentTime", "07 Dec 2026, 04:30 PM",
+                        "reminderType", "24-hour reminder"
+                )
+        );
+    }
+
+    @Test
+    void formatsReminderTimeInClinicTimezoneWhenTimestampIsUtc() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID patientUserId = UUID.randomUUID();
+        OffsetDateTime start =
+                OffsetDateTime.parse("2026-12-07T03:30:00Z");
+
+        service.appointmentReminder(
+                appointmentId,
+                patientUserId,
+                "patient@example.com",
+                "Patient Name",
+                "Doctor Name",
+                start,
+                "24_HOURS"
+        );
+
+        verify(outboxService).enqueueEmail(
+                "APPOINTMENT_REMINDER",
+                "appointment:reminder:24h:" + appointmentId,
+                patientUserId,
+                "patient@example.com",
+                "APPOINTMENT_REMINDER",
+                "Upcoming Appointment Reminder",
+                Map.of(
+                        "appointmentId", appointmentId.toString(),
+                        "appointmentStartAt", start.toString(),
+                        "patientName", "Patient Name",
+                        "doctorName", "Doctor Name",
+                        "appointmentTime", "07 Dec 2026, 09:00 AM",
                         "reminderType", "24-hour reminder"
                 )
         );
