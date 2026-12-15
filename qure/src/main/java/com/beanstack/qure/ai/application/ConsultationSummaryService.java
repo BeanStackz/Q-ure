@@ -30,6 +30,7 @@ public class ConsultationSummaryService {
     private final AiModelFailureClassifier failureClassifier;
     private final AiTokenEstimator tokenEstimator;
     private final AiTokenBudgetProperties tokenBudgetProperties;
+    private final AiTokenUsageExtractor tokenUsageExtractor;
 
     public ConsultationSummaryDraft generate(
             UUID doctorUserId,
@@ -63,6 +64,7 @@ public class ConsultationSummaryService {
         persistenceService.markGenerating(generationId);
 
         ConsultationSummaryContent content;
+        AiTokenUsage tokenUsage;
 
         try {
             // 6. Convert authorized context into model-facing input.
@@ -78,7 +80,7 @@ public class ConsultationSummaryService {
             );
 
             // 7. Call Azure outside a database transaction.
-            content = chatClient.prompt()
+            var aiResponse = chatClient.prompt()
                     .system(summaryPrompt.systemPrompt())
                     .user(userMessage)
                     .options(
@@ -89,10 +91,11 @@ public class ConsultationSummaryService {
                                     )
                     )
                     .call()
-                    .entity(
-                            ConsultationSummaryContent.class,
-                            spec -> spec.validateSchema()
-                    );
+                    .responseEntity(ConsultationSummaryContent.class);
+
+            content = aiResponse.entity();
+            tokenUsage =
+                    tokenUsageExtractor.extract(aiResponse.response());
 
             // 8. Validate the returned structured response.
             summaryValidator.validate(content);
@@ -144,7 +147,8 @@ public class ConsultationSummaryService {
                 consultationId,
                 sourceFingerprint,
                 ConsultationSummaryPrompt.PROMPT_VERSION,
-                content
+                content,
+                tokenUsage
         );
     }
 }

@@ -31,6 +31,7 @@ public class PatientHistorySummaryService {
     private final AiModelFailureClassifier failureClassifier;
     private final AiTokenEstimator tokenEstimator;
     private final AiTokenBudgetProperties tokenBudgetProperties;
+    private final AiTokenUsageExtractor tokenUsageExtractor;
 
     public PatientHistorySummaryDraft generate(
             UUID doctorUserId,
@@ -58,7 +59,7 @@ public class PatientHistorySummaryService {
                     tokenBudgetProperties.getPatientHistoryMaxInputTokens()
             );
 
-            PatientHistorySummaryContent content = chatClient.prompt()
+            var aiResponse = chatClient.prompt()
                     .system(PatientHistorySummaryPrompt.systemPrompt())
                     .user(user -> user
                             .text(PatientHistorySummaryPrompt.userPrompt())
@@ -72,10 +73,11 @@ public class PatientHistorySummaryService {
                                     )
                     )
                     .call()
-                    .entity(
-                            PatientHistorySummaryContent.class,
-                            spec -> spec.validateSchema()
-                    );
+                    .responseEntity(PatientHistorySummaryContent.class);
+
+            PatientHistorySummaryContent content = aiResponse.entity();
+            AiTokenUsage tokenUsage =
+                    tokenUsageExtractor.extract(aiResponse.response());
 
             validator.validate(content);
             persistenceService.markGenerated(generationId, content);
@@ -85,7 +87,8 @@ public class PatientHistorySummaryService {
                     patientProfileId,
                     prepared.context().sourceFingerprint(),
                     PatientHistorySummaryPrompt.PROMPT_VERSION,
-                    content
+                    content,
+                    tokenUsage
             );
 
         } catch (AiInputTokenBudgetExceededException exception) {
