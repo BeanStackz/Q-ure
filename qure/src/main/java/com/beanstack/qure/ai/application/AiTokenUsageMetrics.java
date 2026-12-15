@@ -25,6 +25,18 @@ public class AiTokenUsageMetrics {
         recordToken(summaryType, "total", usage.totalTokens());
     }
 
+    public void recordCost(String summaryType, AiGenerationCost cost) {
+        if (cost == null) {
+            return;
+        }
+
+        meterRegistry.counter(
+                "qure.ai.estimated.cost",
+                "summary_type", summaryType,
+                "currency", cost.currency()
+        ).increment(cost.totalCost().doubleValue());
+    }
+
     private void recordToken(
             String summaryType,
             String tokenType,

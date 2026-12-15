@@ -1,5 +1,7 @@
 package com.beanstack.qure.ai.config;
 
+import java.math.BigDecimal;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +18,36 @@ public class AiTokenBudgetProperties {
     private int consultationMaxOutputTokens = 2000;
 
     private int patientHistoryMaxOutputTokens = 4000;
+
+    private BigDecimal inputCostPerMillionTokens = BigDecimal.ZERO;
+
+    private BigDecimal outputCostPerMillionTokens = BigDecimal.ZERO;
+
+    private String costCurrency = "USD";
+
+    public BigDecimal getInputCostPerMillionTokens() {
+        return inputCostPerMillionTokens;
+    }
+
+    public void setInputCostPerMillionTokens(BigDecimal inputCostPerMillionTokens) {
+        this.inputCostPerMillionTokens = inputCostPerMillionTokens;
+    }
+
+    public BigDecimal getOutputCostPerMillionTokens() {
+        return outputCostPerMillionTokens;
+    }
+
+    public void setOutputCostPerMillionTokens(BigDecimal outputCostPerMillionTokens) {
+        this.outputCostPerMillionTokens = outputCostPerMillionTokens;
+    }
+
+    public String getCostCurrency() {
+        return costCurrency;
+    }
+
+    public void setCostCurrency(String costCurrency) {
+        this.costCurrency = costCurrency;
+    }
 
     public int getPromptOverheadTokens() {
         return promptOverheadTokens;

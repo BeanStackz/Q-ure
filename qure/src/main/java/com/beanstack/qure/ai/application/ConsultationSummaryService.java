@@ -32,6 +32,7 @@ public class ConsultationSummaryService {
     private final AiTokenBudgetProperties tokenBudgetProperties;
     private final AiTokenUsageExtractor tokenUsageExtractor;
     private final AiTokenUsageMetrics aiTokenUsageMetrics;
+    private final AiGenerationCostEstimator costEstimator;
 
     public ConsultationSummaryDraft generate(
             UUID doctorUserId,
@@ -97,8 +98,16 @@ public class ConsultationSummaryService {
             content = aiResponse.entity();
             tokenUsage =
                     tokenUsageExtractor.extract(aiResponse.response());
+            AiGenerationCost estimatedCost =
+                    costEstimator.estimate(tokenUsage);
+
+            persistenceService.recordTokenUsage(
+                    generationId,
+                    tokenUsage,
+                    estimatedCost
+            );
             aiTokenUsageMetrics.record("CONSULTATION", tokenUsage);
-            persistenceService.recordTokenUsage(generationId, tokenUsage);
+            aiTokenUsageMetrics.recordCost("CONSULTATION", estimatedCost);
 
             // 8. Validate the returned structured response.
             summaryValidator.validate(content);

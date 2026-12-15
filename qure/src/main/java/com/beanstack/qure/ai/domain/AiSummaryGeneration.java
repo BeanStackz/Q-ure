@@ -7,10 +7,12 @@ import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import com.beanstack.qure.ai.application.AiGenerationCost;
 import com.beanstack.qure.ai.application.AiTokenUsage;
 
 import tools.jackson.databind.JsonNode;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -93,6 +95,29 @@ public class AiSummaryGeneration {
 
     @Column(name = "total_tokens")
     private Integer totalTokens;
+
+    @Column(name = "estimated_input_cost", precision = 18, scale = 10)
+    private BigDecimal estimatedInputCost;
+
+    @Column(name = "estimated_output_cost", precision = 18, scale = 10)
+    private BigDecimal estimatedOutputCost;
+
+    @Column(name = "estimated_total_cost", precision = 18, scale = 10)
+    private BigDecimal estimatedTotalCost;
+
+    @Column(name = "cost_currency", length = 3)
+    private String costCurrency;
+
+    public void recordEstimatedCost(AiGenerationCost cost) {
+        if (cost == null) {
+            return;
+        }
+
+        this.estimatedInputCost = cost.inputCost();
+        this.estimatedOutputCost = cost.outputCost();
+        this.estimatedTotalCost = cost.totalCost();
+        this.costCurrency = cost.currency();
+    }
 
     public void recordTokenUsage(AiTokenUsage usage) {
         if (usage == null) {

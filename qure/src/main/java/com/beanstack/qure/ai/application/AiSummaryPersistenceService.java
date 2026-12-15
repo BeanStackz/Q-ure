@@ -187,7 +187,11 @@ public class AiSummaryPersistenceService {
     }
 
     @Transactional
-    public void recordTokenUsage(UUID generationId, AiTokenUsage usage) {
+    public void recordTokenUsage(
+            UUID generationId,
+            AiTokenUsage usage,
+            AiGenerationCost cost
+    ) {
         if (usage == null) {
             return;
         }
@@ -197,5 +201,7 @@ public class AiSummaryPersistenceService {
                         new IllegalStateException("AI summary generation not found"));
 
         generation.recordTokenUsage(usage);
+        generation.recordEstimatedCost(cost);
+        generationRepository.save(generation);
     }
 }
