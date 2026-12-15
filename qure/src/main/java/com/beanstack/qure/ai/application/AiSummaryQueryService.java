@@ -5,6 +5,7 @@ import com.beanstack.qure.ai.api.dto.AiSummarySourceResponse;
 import com.beanstack.qure.ai.domain.AiGenerationStatus;
 import com.beanstack.qure.ai.domain.AiSummaryFreshnessStatus;
 import com.beanstack.qure.ai.domain.AiSummaryGeneration;
+import com.beanstack.qure.ai.domain.AiSummaryType;
 import com.beanstack.qure.ai.repository.AiSummaryGenerationRepository;
 import com.beanstack.qure.ai.repository.AiSummarySourceRepository;
 import com.beanstack.qure.doctor.domain.DoctorProfile;
@@ -39,19 +40,7 @@ public class AiSummaryQueryService {
             UUID doctorUserId,
             UUID generationId
     ) {
-        DoctorProfile doctor = doctorProfileRepository
-                .findByUserId(doctorUserId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.FORBIDDEN,
-                        "Doctor profile not found"
-                ));
-
-        if (doctor.getProfileStatus() != DoctorProfileStatus.APPROVED) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Doctor profile is not approved"
-            );
-        }
+        DoctorProfile doctor = getApprovedDoctor(doctorUserId);
 
         AiSummaryGeneration generation = generationRepository
                 .findById(generationId)
@@ -71,6 +60,27 @@ public class AiSummaryQueryService {
         return toResponse(generation, doctorUserId);
     }
 
+    @Transactional
+    public AiSummaryGenerationResponse getLatestConsultationSummary(
+            UUID doctorUserId,
+            UUID consultationId
+    ) {
+        DoctorProfile doctor = getApprovedDoctor(doctorUserId);
+
+        AiSummaryGeneration generation = generationRepository
+                .findFirstByConsultationIdAndDoctorProfileIdAndSummaryTypeOrderByCreatedAtDescIdDesc(
+                        consultationId,
+                        doctor.getId(),
+                        AiSummaryType.CONSULTATION
+                )
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "AI summary not found"
+                ));
+
+        return toResponse(generation, doctorUserId);
+    }
+
     /**
      * Backward-compatible method for the existing consultation endpoint.
      */
@@ -80,6 +90,24 @@ public class AiSummaryQueryService {
             UUID generationId
     ) {
         return getSummary(doctorUserId, generationId);
+    }
+
+    private DoctorProfile getApprovedDoctor(UUID doctorUserId) {
+        DoctorProfile doctor = doctorProfileRepository
+                .findByUserId(doctorUserId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Doctor profile not found"
+                ));
+
+        if (doctor.getProfileStatus() != DoctorProfileStatus.APPROVED) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Doctor profile is not approved"
+            );
+        }
+
+        return doctor;
     }
 
     private AiSummaryGenerationResponse toResponse(
@@ -120,6 +148,7 @@ public class AiSummaryQueryService {
                 generation.getGenerationStatus(),
                 generation.getReviewStatus(),
                 generation.getSummaryContent(),
+                generation.getErrorCode(),
                 generation.getModelName(),
                 generation.getPromptVersion(),
                 generation.getCreatedAt(),

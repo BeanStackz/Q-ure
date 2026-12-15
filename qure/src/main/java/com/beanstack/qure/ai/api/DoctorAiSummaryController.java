@@ -6,6 +6,7 @@ import com.beanstack.qure.ai.application.AiSummaryQueryService;
 import com.beanstack.qure.ai.application.AiSummaryReviewService;
 import com.beanstack.qure.ai.application.ConsultationSummaryDraft;
 import com.beanstack.qure.ai.application.ConsultationSummaryService;
+import com.beanstack.qure.common.response.ApiResponse;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +29,7 @@ public class DoctorAiSummaryController {
 
     @PostMapping("/{consultationId}/ai-summary")
     @ResponseStatus(HttpStatus.CREATED)
-    public AiSummaryGenerationResponse generateSummary(
+    public ApiResponse<AiSummaryGenerationResponse> generateSummary(
             @PathVariable UUID consultationId,
             Authentication authentication
     ) {
@@ -37,27 +38,49 @@ public class DoctorAiSummaryController {
         ConsultationSummaryDraft draft =
                 summaryService.generate(doctorUserId, consultationId);
 
-        return queryService.getConsultationSummary(
-                doctorUserId,
-                draft.generationId()
+        return ApiResponse.success(
+                "AI summary generated",
+                queryService.getConsultationSummary(
+                        doctorUserId,
+                        draft.generationId()
+                )
+        );
+    }
+
+    @GetMapping("/{consultationId}/ai-summary")
+    public ApiResponse<AiSummaryGenerationResponse> getLatestSummary(
+            @PathVariable UUID consultationId,
+            Authentication authentication
+    ) {
+        UUID doctorUserId = UUID.fromString(authentication.getName());
+
+        return ApiResponse.success(
+                "AI summary retrieved",
+                queryService.getLatestConsultationSummary(
+                        doctorUserId,
+                        consultationId
+                )
         );
     }
 
     @GetMapping("/ai-summaries/{generationId}")
-    public AiSummaryGenerationResponse getSummary(
+    public ApiResponse<AiSummaryGenerationResponse> getSummary(
             @PathVariable UUID generationId,
             Authentication authentication
     ) {
         UUID doctorUserId = UUID.fromString(authentication.getName());
 
-        return queryService.getConsultationSummary(
-                doctorUserId,
-                generationId
+        return ApiResponse.success(
+                "AI summary retrieved",
+                queryService.getConsultationSummary(
+                        doctorUserId,
+                        generationId
+                )
         );
     }
 
     @PatchMapping("/ai-summaries/{generationId}/review")
-	public AiSummaryGenerationResponse reviewSummary(
+	public ApiResponse<AiSummaryGenerationResponse> reviewSummary(
 			@PathVariable UUID generationId,
 			@Valid @RequestBody AiSummaryReviewRequest request,
 			Authentication authentication
@@ -70,9 +93,12 @@ public class DoctorAiSummaryController {
 				request
 		);
 
-		return queryService.getConsultationSummary(
-				doctorUserId,
-				generationId
+		return ApiResponse.success(
+				"AI summary review saved",
+				queryService.getConsultationSummary(
+						doctorUserId,
+						generationId
+				)
 		);
 	}
 }

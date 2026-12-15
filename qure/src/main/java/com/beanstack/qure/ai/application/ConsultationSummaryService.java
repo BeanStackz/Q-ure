@@ -119,9 +119,10 @@ public class ConsultationSummaryService {
                     "CONSULTATION",
                     "INPUT_TOKEN_BUDGET_EXCEEDED"
             );
-            persistenceService.markFailed(
+            markFailedSafely(
                     generationId,
-                    "INPUT_TOKEN_BUDGET_EXCEEDED"
+                    "INPUT_TOKEN_BUDGET_EXCEEDED",
+                    exception
             );
 
             throw new AiSummaryFailureException(
@@ -134,9 +135,10 @@ public class ConsultationSummaryService {
                     "CONSULTATION",
                     "OUTPUT_VALIDATION_FAILED"
             );
-            persistenceService.markFailed(
+            markFailedSafely(
                     generationId,
-                    "OUTPUT_VALIDATION_FAILED"
+                    "OUTPUT_VALIDATION_FAILED",
+                    exception
             );
 
             throw new AiSummaryFailureException(
@@ -151,16 +153,50 @@ public class ConsultationSummaryService {
                     errorCode
             );
 
-            persistenceService.markFailed(
+            markFailedSafely(
                     generationId,
-                    errorCode
+                    errorCode,
+                    exception
             );
 
             throw new AiSummaryFailureException(errorCode);
         }
 
         // 9. Persist the generated content as a reviewable draft.
-        persistenceService.markGenerated(generationId, content);
+        try {
+            persistenceService.markGenerated(generationId, content);
+        } catch (Exception exception) {
+            aiSafeLogger.generationPersistenceFailed(
+                    "CONSULTATION",
+                    exception
+            );
+            aiSafeLogger.generationFailed(
+                    "CONSULTATION",
+                    "SUMMARY_PERSISTENCE_FAILED"
+            );
+
+            try {
+                persistenceService.markFailed(
+                        generationId,
+                        "SUMMARY_PERSISTENCE_FAILED"
+                );
+            } catch (Exception persistenceException) {
+                exception.addSuppressed(persistenceException);
+                aiSafeLogger.generationPersistenceFailed(
+                        "CONSULTATION",
+                        persistenceException
+                );
+                aiSafeLogger.generationFailed(
+                        "CONSULTATION",
+                        "GENERATION_STATE_UPDATE_FAILED"
+                );
+            }
+
+            throw new AiSummaryFailureException(
+                    "SUMMARY_PERSISTENCE_FAILED"
+            );
+        }
+
         aiSafeLogger.generationCompleted(
                 "CONSULTATION",
                 (System.nanoTime() - startedAt) / 1_000_000
@@ -174,5 +210,25 @@ public class ConsultationSummaryService {
                 content,
                 tokenUsage
         );
+    }
+
+    private void markFailedSafely(
+            UUID generationId,
+            String errorCode,
+            Exception generationException
+    ) {
+        try {
+            persistenceService.markFailed(generationId, errorCode);
+        } catch (Exception persistenceException) {
+            generationException.addSuppressed(persistenceException);
+            aiSafeLogger.generationPersistenceFailed(
+                    "CONSULTATION",
+                    persistenceException
+            );
+            aiSafeLogger.generationFailed(
+                    "CONSULTATION",
+                    "GENERATION_STATE_UPDATE_FAILED"
+            );
+        }
     }
 }

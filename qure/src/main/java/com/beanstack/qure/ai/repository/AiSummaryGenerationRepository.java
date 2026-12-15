@@ -2,6 +2,7 @@ package com.beanstack.qure.ai.repository;
 
 import com.beanstack.qure.ai.domain.AiGenerationStatus;
 import com.beanstack.qure.ai.domain.AiSummaryGeneration;
+import com.beanstack.qure.ai.domain.AiSummaryType;
 
 import jakarta.persistence.LockModeType;
 
@@ -18,6 +19,13 @@ import java.util.UUID;
 
 public interface AiSummaryGenerationRepository
         extends JpaRepository<AiSummaryGeneration, UUID> {
+
+        Optional<AiSummaryGeneration>
+        findFirstByConsultationIdAndDoctorProfileIdAndSummaryTypeOrderByCreatedAtDescIdDesc(
+                UUID consultationId,
+                UUID doctorProfileId,
+                AiSummaryType summaryType
+        );
 
         @Lock(LockModeType.PESSIMISTIC_WRITE)
         @Query("SELECT g FROM AiSummaryGeneration g WHERE g.id = :id")

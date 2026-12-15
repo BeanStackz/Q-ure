@@ -17,6 +17,7 @@ public record AiSummaryGenerationResponse(
         AiGenerationStatus generationStatus,
         AiReviewStatus reviewStatus,
         JsonNode summaryContent,
+        String errorCode,
         String modelName,
         String promptVersion,
         Instant createdAt,

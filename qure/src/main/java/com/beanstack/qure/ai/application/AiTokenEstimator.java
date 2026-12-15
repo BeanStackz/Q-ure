@@ -15,8 +15,7 @@ public class AiTokenEstimator {
     /**
      * Estimates tokens using UTF-8 byte length.
      *
-     * This is a conservative approximation, not an exact
-     * tokenizer calculation.
+     * This is a rough approximation, not an exact tokenizer calculation.
      */
     public int estimateTextTokens(String content) {
 
@@ -34,10 +33,16 @@ public class AiTokenEstimator {
      * Estimates dynamic input tokens plus reserved prompt overhead.
      */
     public int estimatePromptTokens(String dynamicContent) {
+        int promptOverheadTokens = properties.getPromptOverheadTokens();
+        if (promptOverheadTokens < 0) {
+            throw new IllegalArgumentException(
+                    "Prompt overhead token budget must not be negative"
+            );
+        }
 
         return Math.addExact(
                 estimateTextTokens(dynamicContent),
-                properties.getPromptOverheadTokens()
+                promptOverheadTokens
         );
     }
 

@@ -225,6 +225,42 @@ export type DoctorPrescription = {
   items: DoctorPrescriptionItem[]
 }
 
+export type DoctorAiSummaryContent = {
+  chiefComplaintSummary: string
+  clinicalHistorySummary: string
+  examinationFindingsSummary: string
+  documentedDiagnoses: string[]
+  vitalsSummary: string
+  treatmentPlanSummary: string
+  prescriptionSummary: string
+  followUpInstructionsSummary: string
+  missingInformation: string[]
+  uncertainties: string[]
+}
+
+export type DoctorAiSummarySource = {
+  consultationId: string
+  sourceFingerprint: string
+  capturedAt: string
+}
+
+export type DoctorAiSummaryGeneration = {
+  generationId: string
+  summaryType: 'CONSULTATION' | 'PATIENT_HISTORY'
+  consultationId: string | null
+  generationStatus: 'PENDING' | 'GENERATING' | 'GENERATED' | 'FAILED'
+  reviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null
+  summaryContent: DoctorAiSummaryContent | null
+  errorCode: string | null
+  modelName: string
+  promptVersion: string
+  createdAt: string
+  completedAt: string | null
+  sources: DoctorAiSummarySource[]
+  freshnessStatus: 'CURRENT' | 'STALE' | 'UNKNOWN' | 'NOT_APPLICABLE'
+  freshnessCheckedAt: string | null
+}
+
 const appointmentStatuses: readonly string[] = [
   'SCHEDULED',
   'CHECKED_IN',
@@ -504,6 +540,90 @@ export function isDoctorPrescription(
     Array.isArray(value.items) &&
     value.items.every(isDoctorPrescriptionItem)
   )
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+function isDoctorAiSummaryContent(
+  value: unknown,
+): value is DoctorAiSummaryContent {
+  return (
+    isRecord(value) &&
+    typeof value.chiefComplaintSummary === 'string' &&
+    typeof value.clinicalHistorySummary === 'string' &&
+    typeof value.examinationFindingsSummary === 'string' &&
+    isStringArray(value.documentedDiagnoses) &&
+    typeof value.vitalsSummary === 'string' &&
+    typeof value.treatmentPlanSummary === 'string' &&
+    typeof value.prescriptionSummary === 'string' &&
+    typeof value.followUpInstructionsSummary === 'string' &&
+    isStringArray(value.missingInformation) &&
+    isStringArray(value.uncertainties)
+  )
+}
+
+function isDoctorAiSummarySource(value: unknown): value is DoctorAiSummarySource {
+  return (
+    isRecord(value) &&
+    typeof value.consultationId === 'string' &&
+    typeof value.sourceFingerprint === 'string' &&
+    typeof value.capturedAt === 'string'
+  )
+}
+
+export function isDoctorAiSummaryGeneration(
+  value: unknown,
+): value is DoctorAiSummaryGeneration {
+  if (!isRecord(value)) return false
+
+  const generationStatus =
+    value.generationStatus === 'PENDING' ||
+    value.generationStatus === 'GENERATING' ||
+    value.generationStatus === 'GENERATED' ||
+    value.generationStatus === 'FAILED'
+  const reviewStatus =
+    value.reviewStatus === null ||
+    value.reviewStatus === 'PENDING' ||
+    value.reviewStatus === 'APPROVED' ||
+    value.reviewStatus === 'REJECTED'
+  const summaryContentValid =
+    value.generationStatus === 'GENERATED'
+      ? isDoctorAiSummaryContent(value.summaryContent)
+      : value.summaryContent === null
+
+  return (
+    typeof value.generationId === 'string' &&
+    (value.summaryType === 'CONSULTATION' ||
+      value.summaryType === 'PATIENT_HISTORY') &&
+    isOptionalString(value.consultationId) &&
+    generationStatus &&
+    reviewStatus &&
+    summaryContentValid &&
+    isOptionalString(value.errorCode) &&
+    typeof value.modelName === 'string' &&
+    typeof value.promptVersion === 'string' &&
+    typeof value.createdAt === 'string' &&
+    isOptionalString(value.completedAt) &&
+    Array.isArray(value.sources) &&
+    value.sources.every(isDoctorAiSummarySource) &&
+    (value.freshnessStatus === 'CURRENT' ||
+      value.freshnessStatus === 'STALE' ||
+      value.freshnessStatus === 'UNKNOWN' ||
+      value.freshnessStatus === 'NOT_APPLICABLE') &&
+    isOptionalString(value.freshnessCheckedAt)
+  )
+}
+
+export function doctorConsultationAiSummaryPath(
+  consultationId: string,
+): string {
+  return `/api/v1/doctors/me/consultations/${encodeURIComponent(consultationId)}/ai-summary`
+}
+
+export function doctorAiSummaryReviewPath(generationId: string): string {
+  return `/api/v1/doctors/me/consultations/ai-summaries/${encodeURIComponent(generationId)}/review`
 }
 
 export function doctorAppointmentActionPath(

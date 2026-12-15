@@ -117,14 +117,11 @@ public class PatientHistorySummaryService {
                     "PATIENT_HISTORY",
                     "INPUT_TOKEN_BUDGET_EXCEEDED"
             );
-            try {
-                persistenceService.markFailed(
-                        generationId,
-                        "INPUT_TOKEN_BUDGET_EXCEEDED"
-                );
-            } catch (Exception persistenceException) {
-                exception.addSuppressed(persistenceException);
-            }
+            markFailedSafely(
+                    generationId,
+                    "INPUT_TOKEN_BUDGET_EXCEEDED",
+                    exception
+            );
 
             throw new AiSummaryFailureException(
                     "INPUT_TOKEN_BUDGET_EXCEEDED"
@@ -137,16 +134,29 @@ public class PatientHistorySummaryService {
                     errorCode
             );
 
-            try {
-                persistenceService.markFailed(
-                        generationId,
-                        errorCode
-                );
-            } catch (Exception persistenceException) {
-                exception.addSuppressed(persistenceException);
-            }
+            markFailedSafely(generationId, errorCode, exception);
 
             throw new AiSummaryFailureException(errorCode);
+        }
+    }
+
+    private void markFailedSafely(
+            UUID generationId,
+            String errorCode,
+            Exception generationException
+    ) {
+        try {
+            persistenceService.markFailed(generationId, errorCode);
+        } catch (Exception persistenceException) {
+            generationException.addSuppressed(persistenceException);
+            aiSafeLogger.generationPersistenceFailed(
+                    "PATIENT_HISTORY",
+                    persistenceException
+            );
+            aiSafeLogger.generationFailed(
+                    "PATIENT_HISTORY",
+                    "GENERATION_STATE_UPDATE_FAILED"
+            );
         }
     }
 }

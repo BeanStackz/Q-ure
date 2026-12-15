@@ -4,7 +4,10 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from './auth/useAuth'
 import { AuthApiError } from './lib/authApi'
 import {
+  doctorAiSummaryReviewPath,
   doctorAppointmentConsultationPath,
+  doctorConsultationAiSummaryPath,
+  isDoctorAiSummaryGeneration,
   isDoctorAppointment,
   isDoctorClinicalNote,
   isDoctorClinicalRecords,
@@ -14,6 +17,7 @@ import {
 } from './lib/doctorApi'
 import type {
   DoctorAppointment,
+  DoctorAiSummaryGeneration,
   DoctorClinicalNote,
   DoctorClinicalRecords,
   DoctorConsultationVitals,
@@ -190,10 +194,36 @@ function measurement(value: number | null, unit: string): string {
   return value === null ? 'Not recorded' : `${value} ${unit}`
 }
 
+function aiSummaryFailureMessage(errorCode: string | null): string {
+  switch (errorCode) {
+    case 'INPUT_TOKEN_BUDGET_EXCEEDED':
+      return 'This consultation exceeds the configured AI input limit. The AI service was not called. Reduce the source text or ask an administrator to adjust the limit before retrying.'
+    case 'GENERATION_LEASE_EXPIRED':
+      return 'This generation timed out before it finished. No summary was saved; you can try again.'
+    case 'SUMMARY_PERSISTENCE_FAILED':
+      return 'The AI response could not be saved. You can try again; if this keeps happening, contact support.'
+    case 'OUTPUT_VALIDATION_FAILED':
+      return 'The AI response did not pass validation. You can try generating a new draft.'
+    case 'MODEL_RATE_LIMIT_OR_QUOTA':
+      return 'The AI service is temporarily rate-limited. Please try again later.'
+    case 'MODEL_AUTHENTICATION_FAILED':
+    case 'MODEL_PERMISSION_DENIED':
+    case 'MODEL_PROVIDER_UNAVAILABLE':
+    case 'MODEL_NETWORK_OR_TIMEOUT':
+    case 'MODEL_INVALID_REQUEST':
+    case 'MODEL_INVALID_RESPONSE':
+    case 'MODEL_CALL_FAILED':
+      return 'The AI service could not complete this request. Please try again later.'
+    default:
+      return 'The latest summary generation failed. You can try again.'
+  }
+}
+
 export default function DoctorConsultationPage() {
   const { appointmentId } = useParams()
   const {
     authenticatedApiPost,
+    authenticatedApiPatch,
     authenticatedDelete,
     authenticatedGet,
     authenticatedPut,
@@ -207,6 +237,18 @@ export default function DoctorConsultationPage() {
   const [vitals, setVitals] = useState<DoctorConsultationVitals | null>(null)
   const [prescription, setPrescription] =
     useState<DoctorPrescription | null>(null)
+  const [savedAiSummary, setSavedAiSummary] =
+    useState<DoctorAiSummaryGeneration | null>(null)
+  const [aiSummaryLoadingConsultationId, setAiSummaryLoadingConsultationId] =
+    useState<string | null>(null)
+  const [aiSummaryAction, setAiSummaryAction] = useState('')
+  const [aiSummaryErrorState, setAiSummaryErrorState] = useState<{
+    consultationId: string
+    message: string
+    source: 'LOAD' | 'GENERATE' | 'REVIEW'
+  } | null>(null)
+  const [aiSummaryReviewReason, setAiSummaryReviewReason] = useState('')
+  const [aiSummaryReloadAttempt, setAiSummaryReloadAttempt] = useState(0)
   const [noteDraft, setNoteDraft] =
     useState<ClinicalNoteDraft>(emptyClinicalNote)
   const [vitalsDraft, setVitalsDraft] = useState<VitalsDraft>(emptyVitals)
@@ -222,6 +264,20 @@ export default function DoctorConsultationPage() {
   const [confirmFinalize, setConfirmFinalize] = useState(false)
   const [confirmRemoveItem, setConfirmRemoveItem] = useState('')
   const readOnly = appointment?.status === 'COMPLETED'
+  const aiSummary =
+    savedAiSummary?.consultationId === consultationId
+      ? savedAiSummary
+      : null
+  const aiSummaryLoading =
+    aiSummaryLoadingConsultationId === consultationId
+  const aiSummaryError =
+    aiSummaryErrorState?.consultationId === consultationId
+      ? aiSummaryErrorState.message
+      : ''
+  const aiSummaryErrorSource =
+    aiSummaryErrorState?.consultationId === consultationId
+      ? aiSummaryErrorState.source
+      : null
   const hasPrimaryDiagnosis = Boolean(
     clinicalRecords?.diagnoses.some(
       (diagnosis) => diagnosis.diagnosisType === 'PRIMARY',
@@ -239,6 +295,32 @@ export default function DoctorConsultationPage() {
     if (!appointmentId || session?.role !== 'DOCTOR') return
     const requestedAppointmentId = appointmentId
     let active = true
+
+    async function loadAiSummary(requestedConsultationId: string) {
+      setAiSummaryLoadingConsultationId(requestedConsultationId)
+      setAiSummaryErrorState(null)
+      try {
+        const response = await authenticatedGet<unknown>(
+          doctorConsultationAiSummaryPath(requestedConsultationId),
+        )
+        if (!isDoctorAiSummaryGeneration(response)) {
+          throw new Error('Q-ure returned unexpected AI summary details.')
+        }
+        if (active) setSavedAiSummary(response)
+      } catch (error) {
+        if (!active || isOptionalResourceNotFound(error)) return
+        setAiSummaryErrorState({
+          consultationId: requestedConsultationId,
+          source: 'LOAD',
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Unable to load the saved AI summary.',
+        })
+      } finally {
+        if (active) setAiSummaryLoadingConsultationId(null)
+      }
+    }
 
     async function loadConsultation() {
       setLoading(true)
@@ -311,6 +393,9 @@ export default function DoctorConsultationPage() {
         setPrescription(prescriptionResponse)
         setNoteDraft(toNoteDraft(recordsResponse.clinicalNote))
         setVitalsDraft(toVitalsDraft(vitalsResponse))
+        if (appointmentResponse.status === 'COMPLETED') {
+          void loadAiSummary(consultationResponse)
+        }
       } catch (error) {
         if (!active) return
         setLoadError(
@@ -327,7 +412,84 @@ export default function DoctorConsultationPage() {
     return () => {
       active = false
     }
-  }, [appointmentId, authenticatedGet, authenticatedRawGet, session?.role])
+  }, [
+    aiSummaryReloadAttempt,
+    appointmentId,
+    authenticatedGet,
+    authenticatedRawGet,
+    session?.role,
+  ])
+
+  async function generateAiSummary() {
+    setAiSummaryAction('generate')
+    setAiSummaryErrorState(null)
+    try {
+      const response = await authenticatedApiPost<unknown>(
+        doctorConsultationAiSummaryPath(consultationId),
+        {},
+      )
+      if (!isDoctorAiSummaryGeneration(response)) {
+        throw new Error('Q-ure returned unexpected AI summary details.')
+      }
+      setSavedAiSummary(response)
+      setAiSummaryReviewReason('')
+    } catch (error) {
+      setAiSummaryErrorState({
+        consultationId,
+        source: 'GENERATE',
+        message:
+          error instanceof AuthApiError && error.code
+            ? aiSummaryFailureMessage(error.code)
+            : error instanceof Error
+            ? error.message
+            : 'Unable to generate an AI summary.',
+      })
+    } finally {
+      setAiSummaryAction('')
+    }
+  }
+
+  async function reviewAiSummary(decision: 'APPROVE' | 'REJECT') {
+    if (!aiSummary) return
+
+    const reason = aiSummaryReviewReason.trim()
+    if (decision === 'REJECT' && !reason) {
+      setAiSummaryErrorState({
+        consultationId,
+        source: 'REVIEW',
+        message: 'Enter a reason before rejecting this summary.',
+      })
+      return
+    }
+
+    setAiSummaryAction(decision.toLowerCase())
+    setAiSummaryErrorState(null)
+    try {
+      const response = await authenticatedApiPatch<unknown>(
+        doctorAiSummaryReviewPath(aiSummary.generationId),
+        {
+          decision,
+          reason: decision === 'REJECT' ? reason : null,
+        },
+      )
+      if (!isDoctorAiSummaryGeneration(response)) {
+        throw new Error('Q-ure returned unexpected AI summary details.')
+      }
+      setSavedAiSummary(response)
+      setAiSummaryReviewReason('')
+    } catch (error) {
+      setAiSummaryErrorState({
+        consultationId,
+        source: 'REVIEW',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Unable to save the AI summary review.',
+      })
+    } finally {
+      setAiSummaryAction('')
+    }
+  }
 
   async function saveClinicalNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -619,6 +781,248 @@ export default function DoctorConsultationPage() {
               <p className="form-notice form-notice--error" role="alert">
                 {actionError}
               </p>
+            )}
+
+            {readOnly && (
+              <section className="doctor-consultation-card doctor-ai-summary">
+                <div className="doctor-consultation-card-heading">
+                  <div>
+                    <h2>AI consultation summary</h2>
+                    <p>
+                      Review this draft against the original records. It does
+                      not replace the clinical record or your judgment.
+                    </p>
+                  </div>
+                  {aiSummary?.reviewStatus && (
+                    <span className="doctor-consultation-saved">
+                      {aiSummary.reviewStatus === 'PENDING'
+                        ? 'Needs review'
+                        : aiSummary.reviewStatus === 'APPROVED'
+                          ? 'Approved'
+                          : 'Rejected'}
+                    </span>
+                  )}
+                </div>
+
+                {aiSummaryLoading && (
+                  <p className="doctor-workspace-state" role="status">
+                    Checking for a saved summary…
+                  </p>
+                )}
+
+                {aiSummaryError && (
+                  <p className="form-notice form-notice--error" role="alert">
+                    {aiSummaryError}
+                  </p>
+                )}
+
+                {aiSummaryErrorSource === 'LOAD' && (
+                  <button
+                    className="button button--outline"
+                    type="button"
+                    disabled={aiSummaryLoading}
+                    onClick={() =>
+                      setAiSummaryReloadAttempt((attempt) => attempt + 1)
+                    }
+                  >
+                    Retry loading saved summary
+                  </button>
+                )}
+
+                {aiSummary && (
+                  <div className="doctor-ai-summary-meta">
+                    <span>
+                      Sources: {aiSummary.sources.length} consultation
+                      {aiSummary.sources.length === 1 ? '' : 's'}
+                    </span>
+                    <span>
+                      {aiSummary.freshnessStatus === 'CURRENT'
+                        ? 'Source records are current'
+                        : aiSummary.freshnessStatus === 'STALE'
+                          ? 'Source records have changed'
+                          : aiSummary.freshnessStatus === 'UNKNOWN'
+                            ? 'Source freshness could not be verified'
+                            : 'Source freshness not applicable'}
+                    </span>
+                  </div>
+                )}
+
+                {aiSummary &&
+                  (aiSummary.generationStatus === 'PENDING' ||
+                    aiSummary.generationStatus === 'GENERATING') && (
+                    <p className="doctor-consultation-readonly" role="status">
+                      This summary is still being generated. Refresh this page
+                      to check its status.
+                    </p>
+                  )}
+
+                {aiSummary?.generationStatus === 'FAILED' && (
+                  <p className="form-notice form-notice--error" role="status">
+                    {aiSummaryFailureMessage(aiSummary.errorCode)}
+                  </p>
+                )}
+
+                {aiSummary?.generationStatus === 'GENERATED' &&
+                  aiSummary.summaryContent && (
+                    <>
+                      {aiSummary.freshnessStatus !== 'CURRENT' && (
+                        <p
+                          className="doctor-consultation-readonly"
+                          role="status"
+                        >
+                          {aiSummary.freshnessStatus === 'STALE'
+                            ? 'The source records changed after this summary was generated. Generate an updated draft before reviewing it.'
+                            : 'The source records could not be verified as current. Generate a new draft before reviewing this summary.'}
+                        </p>
+                      )}
+
+                      <dl className="doctor-ai-summary-fields">
+                        {[
+                          {
+                            label: 'Chief complaint',
+                            value:
+                              aiSummary.summaryContent.chiefComplaintSummary,
+                          },
+                          {
+                            label: 'Clinical history',
+                            value:
+                              aiSummary.summaryContent.clinicalHistorySummary,
+                          },
+                          {
+                            label: 'Examination findings',
+                            value:
+                              aiSummary.summaryContent
+                                .examinationFindingsSummary,
+                          },
+                          {
+                            label: 'Vitals',
+                            value: aiSummary.summaryContent.vitalsSummary,
+                          },
+                          {
+                            label: 'Treatment plan',
+                            value:
+                              aiSummary.summaryContent.treatmentPlanSummary,
+                          },
+                          {
+                            label: 'Prescription',
+                            value:
+                              aiSummary.summaryContent.prescriptionSummary,
+                          },
+                          {
+                            label: 'Follow-up',
+                            value:
+                              aiSummary.summaryContent
+                                .followUpInstructionsSummary,
+                          },
+                        ].map(({ label, value }) => (
+                          <div key={label}>
+                            <dt>{label}</dt>
+                            <dd>{value || 'No summary text was provided.'}</dd>
+                          </div>
+                        ))}
+                      </dl>
+
+                      {[
+                        {
+                          label: 'Documented diagnoses',
+                          values:
+                            aiSummary.summaryContent.documentedDiagnoses,
+                        },
+                        {
+                          label: 'Missing information',
+                          values:
+                            aiSummary.summaryContent.missingInformation,
+                        },
+                        {
+                          label: 'Uncertainties',
+                          values: aiSummary.summaryContent.uncertainties,
+                        },
+                      ].map(({ label, values }) => (
+                        <section
+                          className="doctor-ai-summary-list"
+                          key={label}
+                        >
+                          <h3>{label}</h3>
+                          {values.length > 0 ? (
+                            <ul>
+                              {values.map((value, index) => (
+                                <li key={`${label}-${index}`}>{value}</li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p>No entries returned.</p>
+                          )}
+                        </section>
+                      ))}
+
+                      {aiSummary.reviewStatus === 'PENDING' &&
+                        aiSummary.freshnessStatus === 'CURRENT' && (
+                          <div className="doctor-ai-summary-review">
+                            <label className="doctor-clinical-field">
+                              <span>Rejection reason (required to reject)</span>
+                              <textarea
+                                rows={2}
+                                maxLength={1000}
+                                value={aiSummaryReviewReason}
+                                disabled={Boolean(aiSummaryAction)}
+                                onChange={(event) =>
+                                  setAiSummaryReviewReason(event.target.value)
+                                }
+                              />
+                            </label>
+                            <div className="doctor-ai-summary-actions">
+                              <button
+                                className="button button--outline"
+                                type="button"
+                                disabled={Boolean(aiSummaryAction)}
+                                onClick={() => void reviewAiSummary('REJECT')}
+                              >
+                                {aiSummaryAction === 'reject'
+                                  ? 'Rejecting…'
+                                  : 'Reject draft'}
+                              </button>
+                              <button
+                                className="button"
+                                type="button"
+                                disabled={Boolean(aiSummaryAction)}
+                                onClick={() => void reviewAiSummary('APPROVE')}
+                              >
+                                {aiSummaryAction === 'approve'
+                                  ? 'Approving…'
+                                  : 'Approve draft'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                    </>
+                  )}
+
+                {!aiSummaryLoading &&
+                  ((!aiSummary &&
+                    (!aiSummaryError ||
+                      aiSummaryErrorSource === 'GENERATE')) ||
+                    aiSummary?.generationStatus === 'FAILED' ||
+                    (aiSummary?.generationStatus === 'GENERATED' &&
+                      aiSummary.freshnessStatus !== 'CURRENT')) && (
+                    <button
+                      className="button"
+                      type="button"
+                      disabled={Boolean(aiSummaryAction)}
+                      onClick={() => void generateAiSummary()}
+                    >
+                      {aiSummaryAction === 'generate'
+                        ? 'Generating summary…'
+                        : aiSummary?.generationStatus === 'FAILED' ||
+                            aiSummaryErrorSource === 'GENERATE'
+                          ? 'Try generating again'
+                          : aiSummary?.freshnessStatus === 'STALE'
+                            ? 'Generate updated summary'
+                            : aiSummary
+                              ? 'Generate new summary'
+                              : 'Generate AI summary'}
+                    </button>
+                  )}
+              </section>
             )}
 
             <section className="doctor-consultation-card">

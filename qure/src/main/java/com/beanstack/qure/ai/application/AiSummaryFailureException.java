@@ -41,6 +41,11 @@ public final class AiSummaryFailureException extends RuntimeException {
                     HttpStatus.BAD_GATEWAY,
                     "AI returned an invalid summary. Please try again later."
             );
+            case "SUMMARY_PERSISTENCE_FAILED" -> new Failure(
+                    errorCode,
+                    HttpStatus.BAD_GATEWAY,
+                    "AI returned a summary, but it could not be saved. Please try again later."
+            );
             case "MODEL_RATE_LIMIT_OR_QUOTA" -> new Failure(
                     errorCode,
                     HttpStatus.TOO_MANY_REQUESTS,

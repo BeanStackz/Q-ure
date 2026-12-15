@@ -76,6 +76,19 @@ class AiTokenEstimatorTest {
     }
 
     @Test
+    void shouldRejectNegativePromptOverhead() {
+        AiTokenBudgetProperties properties =
+                new AiTokenBudgetProperties();
+        properties.setPromptOverheadTokens(-1);
+        AiTokenEstimator invalidEstimator = new AiTokenEstimator(properties);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> invalidEstimator.estimatePromptTokens("test")
+        );
+    }
+
+    @Test
     void shouldHandleUnicodeContent() {
         int estimated = estimator.estimateTextTokens("患者の診療記録");
 

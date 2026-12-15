@@ -38,6 +38,18 @@ public class AiSafeLogger {
         );
     }
 
+    public void generationPersistenceFailed(
+            String summaryType,
+            Throwable exception
+    ) {
+        log.error(
+                "AI summary persistence failed. summaryType={}, exceptionType={}, causeType={}",
+                safeSummaryType(summaryType),
+                safeExceptionType(exception),
+                safeExceptionType(exception == null ? null : exception.getCause())
+        );
+    }
+
     private String safeSummaryType(String value) {
         if ("CONSULTATION".equals(value)
                 || "PATIENT_HISTORY".equals(value)) {
@@ -53,5 +65,16 @@ public class AiSafeLogger {
         }
 
         return value;
+    }
+
+    private String safeExceptionType(Throwable exception) {
+        if (exception == null) {
+            return "NONE";
+        }
+
+        String exceptionType = exception.getClass().getSimpleName();
+        return exceptionType.matches("[A-Za-z0-9_$]{1,100}")
+                ? exceptionType
+                : "UNKNOWN_EXCEPTION";
     }
 }

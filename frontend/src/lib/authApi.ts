@@ -39,11 +39,13 @@ type DoctorRegistration = PatientRegistration & {
 
 export class AuthApiError extends Error {
   readonly status: number
+  readonly code: string | null
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code: string | null = null) {
     super(message)
     this.name = 'AuthApiError'
     this.status = status
+    this.code = code
   }
 }
 
@@ -115,9 +117,15 @@ function getErrorMessage(payload: unknown, fallback: string): string {
   return fallback
 }
 
+function getErrorCode(payload: unknown): string | null {
+  return isRecord(payload) && typeof payload.code === 'string'
+    ? payload.code
+    : null
+}
+
 async function requestJson<T>(
   path: string,
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   body: unknown,
   accessToken?: string,
   responseFormat: 'enveloped' | 'raw' = 'enveloped',
@@ -154,6 +162,7 @@ async function requestJson<T>(
     throw new AuthApiError(
       getErrorMessage(payload, `Request failed (${response.status}).`),
       response.status,
+      getErrorCode(payload),
     )
   }
 
@@ -302,6 +311,7 @@ export async function patchNoContentWithAccessToken(
     throw new AuthApiError(
       getErrorMessage(payload, `Request failed (${response.status}).`),
       response.status,
+      getErrorCode(payload),
     )
   }
 
@@ -317,6 +327,14 @@ export async function patchNoContentWithAccessToken(
   if (!isApiResponse<null>(payload) || !payload.success || payload.data !== null) {
     throw new Error('Q-ure returned an unexpected response. Please try again.')
   }
+}
+
+export function patchJsonWithAccessToken<T>(
+  path: string,
+  body: unknown,
+  accessToken: string,
+): Promise<T> {
+  return requestJson<T>(path, 'PATCH', body, accessToken)
 }
 
 export async function getEventStreamWithAccessToken(

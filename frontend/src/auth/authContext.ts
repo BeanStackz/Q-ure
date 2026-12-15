@@ -10,6 +10,7 @@ export type AuthContextValue = {
   clearSession: () => void
   authenticatedPost: <T>(path: string, body: unknown) => Promise<T>
   authenticatedApiPost: <T>(path: string, body: unknown) => Promise<T>
+  authenticatedApiPatch: <T>(path: string, body: unknown) => Promise<T>
   authenticatedRawPost: <T>(path: string, body: unknown) => Promise<T>
   authenticatedGet: <T>(path: string) => Promise<T>
   authenticatedRawGet: <T>(path: string) => Promise<T>

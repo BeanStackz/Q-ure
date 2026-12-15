@@ -40,6 +40,44 @@ class GlobalExceptionHandlerPrivacyTest {
     }
 
     @Test
+    void summaryPersistenceFailureHasSafeCodeAndMessage() {
+        var response = handler.handleAiSummaryFailure(
+                new AiSummaryFailureException("SUMMARY_PERSISTENCE_FAILED")
+        );
+
+        assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(
+                "SUMMARY_PERSISTENCE_FAILED",
+                response.getBody().code()
+        );
+        assertEquals(
+                "AI returned a summary, but it could not be saved. Please try again later.",
+                response.getBody().message()
+        );
+        assertFalse(response.getBody().message().contains(SENSITIVE_DETAIL));
+    }
+
+    @Test
+    void tokenBudgetFailureReturnsSafePayloadTooLargeResponse() {
+        var response = handler.handleAiSummaryFailure(
+                new AiSummaryFailureException("INPUT_TOKEN_BUDGET_EXCEEDED")
+        );
+
+        assertEquals(HttpStatus.CONTENT_TOO_LARGE, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(
+                "INPUT_TOKEN_BUDGET_EXCEEDED",
+                response.getBody().code()
+        );
+        assertEquals(
+                "Input exceeds the allowed size for AI summarization.",
+                response.getBody().message()
+        );
+        assertFalse(response.getBody().message().contains(SENSITIVE_DETAIL));
+    }
+
+    @Test
     void responseStatusReasonIsNotReturned() {
         ResponseStatusException exception = new ResponseStatusException(
                 HttpStatus.BAD_GATEWAY,

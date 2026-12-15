@@ -2,21 +2,29 @@ package com.beanstack.qure.ai.config;
 
 import java.math.BigDecimal;
 
+import jakarta.validation.constraints.Min;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
+import org.springframework.validation.annotation.Validated;
 
 @Component
+@Validated
 @ConfigurationProperties(prefix = "app.ai.token-budget")
 public class AiTokenBudgetProperties {
 
+    @Min(0)
     private int promptOverheadTokens = 1200;
 
+    @Min(1)
     private int consultationMaxInputTokens = 10000;
 
+    @Min(1)
     private int patientHistoryMaxInputTokens = 24000;
 
+    @Min(1)
     private int consultationMaxOutputTokens = 2000;
 
+    @Min(1)
     private int patientHistoryMaxOutputTokens = 4000;
 
     private BigDecimal inputCostPerMillionTokens = BigDecimal.ZERO;
