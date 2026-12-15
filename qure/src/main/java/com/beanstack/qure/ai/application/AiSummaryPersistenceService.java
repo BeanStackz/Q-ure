@@ -185,4 +185,17 @@ public class AiSummaryPersistenceService {
 
         return generation.getId();
     }
+
+    @Transactional
+    public void recordTokenUsage(UUID generationId, AiTokenUsage usage) {
+        if (usage == null) {
+            return;
+        }
+
+        AiSummaryGeneration generation = generationRepository.findById(generationId)
+                .orElseThrow(() ->
+                        new IllegalStateException("AI summary generation not found"));
+
+        generation.recordTokenUsage(usage);
+    }
 }

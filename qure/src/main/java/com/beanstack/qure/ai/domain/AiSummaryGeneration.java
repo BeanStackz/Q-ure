@@ -6,6 +6,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+
+import com.beanstack.qure.ai.application.AiTokenUsage;
+
 import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
@@ -81,4 +84,23 @@ public class AiSummaryGeneration {
 
     @Column(name = "lease_expires_at")
     private Instant leaseExpiresAt;
+
+    @Column(name = "prompt_tokens")
+    private Integer promptTokens;
+
+    @Column(name = "completion_tokens")
+    private Integer completionTokens;
+
+    @Column(name = "total_tokens")
+    private Integer totalTokens;
+
+    public void recordTokenUsage(AiTokenUsage usage) {
+        if (usage == null) {
+            return;
+        }
+
+        this.promptTokens = usage.promptTokens();
+        this.completionTokens = usage.completionTokens();
+        this.totalTokens = usage.totalTokens();
+    }
 }

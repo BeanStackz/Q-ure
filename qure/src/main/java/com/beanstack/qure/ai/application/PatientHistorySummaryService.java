@@ -32,6 +32,7 @@ public class PatientHistorySummaryService {
     private final AiTokenEstimator tokenEstimator;
     private final AiTokenBudgetProperties tokenBudgetProperties;
     private final AiTokenUsageExtractor tokenUsageExtractor;
+    private final AiTokenUsageMetrics aiTokenUsageMetrics;
 
     public PatientHistorySummaryDraft generate(
             UUID doctorUserId,
@@ -78,6 +79,8 @@ public class PatientHistorySummaryService {
             PatientHistorySummaryContent content = aiResponse.entity();
             AiTokenUsage tokenUsage =
                     tokenUsageExtractor.extract(aiResponse.response());
+            aiTokenUsageMetrics.record("PATIENT_HISTORY", tokenUsage);
+            persistenceService.recordTokenUsage(generationId, tokenUsage);
 
             validator.validate(content);
             persistenceService.markGenerated(generationId, content);
