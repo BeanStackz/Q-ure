@@ -10,9 +10,7 @@ import com.beanstack.qure.ai.patienthistory.PatientHistorySummaryValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.UUID;
@@ -34,6 +32,7 @@ public class PatientHistorySummaryService {
     private final AiTokenUsageExtractor tokenUsageExtractor;
     private final AiTokenUsageMetrics aiTokenUsageMetrics;
     private final AiGenerationCostEstimator costEstimator;
+    private final AiSafeLogger aiSafeLogger;
 
     public PatientHistorySummaryDraft generate(
             UUID doctorUserId,
@@ -45,9 +44,11 @@ public class PatientHistorySummaryService {
         );
 
         UUID generationId = prepared.generationId();
+        long startedAt = System.nanoTime();
 
         try {
             persistenceService.markGenerating(generationId);
+            aiSafeLogger.generationStarted("PATIENT_HISTORY");
 
             PatientHistoryModelInput modelInput =
                     inputMapper.map(prepared.context());
@@ -96,6 +97,10 @@ public class PatientHistorySummaryService {
 
             validator.validate(content);
             persistenceService.markGenerated(generationId, content);
+            aiSafeLogger.generationCompleted(
+                    "PATIENT_HISTORY",
+                    (System.nanoTime() - startedAt) / 1_000_000
+            );
 
             return new PatientHistorySummaryDraft(
                     generationId,
@@ -108,6 +113,10 @@ public class PatientHistorySummaryService {
 
         } catch (AiInputTokenBudgetExceededException exception) {
 
+            aiSafeLogger.generationFailed(
+                    "PATIENT_HISTORY",
+                    "INPUT_TOKEN_BUDGET_EXCEEDED"
+            );
             try {
                 persistenceService.markFailed(
                         generationId,
@@ -117,13 +126,16 @@ public class PatientHistorySummaryService {
                 exception.addSuppressed(persistenceException);
             }
 
-            throw new ResponseStatusException(
-                    HttpStatus.CONTENT_TOO_LARGE,
-                    "Patient history exceeds the permitted AI token budget"
+            throw new AiSummaryFailureException(
+                    "INPUT_TOKEN_BUDGET_EXCEEDED"
             );
 
         } catch (Exception exception) {
             String errorCode = failureClassifier.classify(exception);
+            aiSafeLogger.generationFailed(
+                    "PATIENT_HISTORY",
+                    errorCode
+            );
 
             try {
                 persistenceService.markFailed(
@@ -134,10 +146,7 @@ public class PatientHistorySummaryService {
                 exception.addSuppressed(persistenceException);
             }
 
-            throw new IllegalStateException(
-                    "Patient history summary generation failed",
-                    exception
-            );
+            throw new AiSummaryFailureException(errorCode);
         }
     }
 }

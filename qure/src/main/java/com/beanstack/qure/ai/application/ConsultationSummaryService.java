@@ -10,9 +10,7 @@ import com.beanstack.qure.ai.prompt.ConsultationSummaryPrompt;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
@@ -33,6 +31,7 @@ public class ConsultationSummaryService {
     private final AiTokenUsageExtractor tokenUsageExtractor;
     private final AiTokenUsageMetrics aiTokenUsageMetrics;
     private final AiGenerationCostEstimator costEstimator;
+    private final AiSafeLogger aiSafeLogger;
 
     public ConsultationSummaryDraft generate(
             UUID doctorUserId,
@@ -64,6 +63,8 @@ public class ConsultationSummaryService {
 
         // 5. Mark the generation as in progress.
         persistenceService.markGenerating(generationId);
+        long startedAt = System.nanoTime();
+        aiSafeLogger.generationStarted("CONSULTATION");
 
         ConsultationSummaryContent content;
         AiTokenUsage tokenUsage;
@@ -114,45 +115,56 @@ public class ConsultationSummaryService {
 
         } catch (AiInputTokenBudgetExceededException exception) {
 
+            aiSafeLogger.generationFailed(
+                    "CONSULTATION",
+                    "INPUT_TOKEN_BUDGET_EXCEEDED"
+            );
             persistenceService.markFailed(
                     generationId,
                     "INPUT_TOKEN_BUDGET_EXCEEDED"
             );
 
-            throw new ResponseStatusException(
-                    HttpStatus.CONTENT_TOO_LARGE,
-                    "Consultation input exceeds the permitted AI token budget"
+            throw new AiSummaryFailureException(
+                    "INPUT_TOKEN_BUDGET_EXCEEDED"
             );
 
         } catch (IllegalArgumentException exception) {
 
+            aiSafeLogger.generationFailed(
+                    "CONSULTATION",
+                    "OUTPUT_VALIDATION_FAILED"
+            );
             persistenceService.markFailed(
                     generationId,
                     "OUTPUT_VALIDATION_FAILED"
             );
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "AI returned an invalid consultation summary"
+            throw new AiSummaryFailureException(
+                    "OUTPUT_VALIDATION_FAILED"
             );
 
         } catch (Exception exception) {
 
             String errorCode = failureClassifier.classify(exception);
+            aiSafeLogger.generationFailed(
+                    "CONSULTATION",
+                    errorCode
+            );
 
             persistenceService.markFailed(
                     generationId,
                     errorCode
             );
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "Unable to generate consultation summary"
-            );
+            throw new AiSummaryFailureException(errorCode);
         }
 
         // 9. Persist the generated content as a reviewable draft.
         persistenceService.markGenerated(generationId, content);
+        aiSafeLogger.generationCompleted(
+                "CONSULTATION",
+                (System.nanoTime() - startedAt) / 1_000_000
+        );
 
         return new ConsultationSummaryDraft(
                 generationId,

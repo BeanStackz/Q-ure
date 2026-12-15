@@ -1,8 +1,5 @@
 package com.beanstack.qure.common.exception;
 
-import java.util.HashMap;
-import java.util.Map;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -14,6 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.beanstack.qure.ai.application.AiSummaryFailureException;
 import com.beanstack.qure.appointment.exception.AppointmentBookingConflictException;
 import com.beanstack.qure.appointment.exception.AppointmentNotFoundException;
 import com.beanstack.qure.appointment.exception.AppointmentSlotUnavailableException;
@@ -47,25 +45,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<?> handleValidationException(
             MethodArgumentNotValidException exception
     ) {
-
-        Map<String, String> errors = new HashMap<>();
-
-        exception.getBindingResult()
-                .getFieldErrors()
-                .forEach(error ->
-                        errors.put(
-                                error.getField(),
-                                error.getDefaultMessage()
-                        )
-                );
-
         return ResponseEntity
                 .badRequest()
-                .body(
-                        ApiResponse.error(
-                                "Request validation failed: " + errors
-                        )
-                );
+                .body(ApiResponse.error("Request validation failed"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -77,20 +59,34 @@ public class GlobalExceptionHandler {
                         .body(ApiResponse.error("Access denied"));
     }
 
+    @ExceptionHandler(AiSummaryFailureException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAiSummaryFailure(
+            AiSummaryFailureException exception
+    ) {
+        return ResponseEntity
+                .status(exception.status())
+                .body(ApiResponse.error(
+                        exception.errorCode(),
+                        exception.safeMessage()
+                ));
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiResponse<Void>> handleResponseStatusException(
             ResponseStatusException exception
     ) {
         return ResponseEntity
                 .status(exception.getStatusCode())
-                .body(ApiResponse.error(exception.getReason()));
+                .body(ApiResponse.error(
+                        safeStatusMessage(exception.getStatusCode().value())
+                ));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<?> handleGenericException(
             Exception exception
     ) {
-        logger.error("Unhandled exception while processing request", exception);
+        logger.error("Unhandled exception while processing request");
 
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -135,7 +131,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(ApiResponse.error(
-                        exception.getMessage()
+                        "Email address is already in use"
                 ));
     }
 
@@ -157,7 +153,7 @@ public class GlobalExceptionHandler {
 			PatientProfileNotFoundException ex
 	) {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND)
-				.body(ApiResponse.error(ex.getMessage()));
+				.body(ApiResponse.error("Patient profile not found"));
 	}
 
 	@ExceptionHandler(PatientAccountNotFoundException.class)
@@ -165,7 +161,7 @@ public class GlobalExceptionHandler {
 			PatientAccountNotFoundException ex
 	) {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND)
-				.body(ApiResponse.error(ex.getMessage()));
+				.body(ApiResponse.error("Patient account not found"));
 	}
 
 	@ExceptionHandler(InvalidPatientAccountException.class)
@@ -173,7 +169,7 @@ public class GlobalExceptionHandler {
 			InvalidPatientAccountException ex
 	) {
 		return ResponseEntity.status(HttpStatus.FORBIDDEN)
-				.body(ApiResponse.error(ex.getMessage()));
+				.body(ApiResponse.error("Patient account is not eligible"));
 	}
 
         @ExceptionHandler(MedicalProfileNotFoundException.class)
@@ -181,14 +177,14 @@ public class GlobalExceptionHandler {
                 MedicalProfileNotFoundException ex
         ) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error("Medical profile not found"));
         }
         @ExceptionHandler(MedicalHistoryRecordNotFoundException.class)
         public ResponseEntity<ApiResponse<Void>> handleMedicalHistoryNotFound(
                 MedicalHistoryRecordNotFoundException ex
         ) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error("Medical history record not found"));
         }
 
         @ExceptionHandler(IllegalArgumentException.class)
@@ -196,14 +192,14 @@ public class GlobalExceptionHandler {
                 IllegalArgumentException ex
         ) {
         return ResponseEntity.badRequest()
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error("Invalid request"));
         }
         @ExceptionHandler(DoctorScheduleNotFoundException.class)
 		public ResponseEntity<ApiResponse<Void>> handleDoctorScheduleNotFound(
 				DoctorScheduleNotFoundException exception
 		) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND)
-					.body(ApiResponse.error(exception.getMessage()));
+					.body(ApiResponse.error("Doctor schedule not found"));
 		}
 
 		@ExceptionHandler(DoctorScheduleAccessDeniedException.class)
@@ -211,7 +207,7 @@ public class GlobalExceptionHandler {
 				DoctorScheduleAccessDeniedException exception
 		) {
 			return ResponseEntity.status(HttpStatus.FORBIDDEN)
-					.body(ApiResponse.error(exception.getMessage()));
+					.body(ApiResponse.error("Access denied to doctor schedule"));
 		}
 
 		@ExceptionHandler(DoctorScheduleConflictException.class)
@@ -219,7 +215,9 @@ public class GlobalExceptionHandler {
 				DoctorScheduleConflictException exception
 		) {
 			return ResponseEntity.status(HttpStatus.CONFLICT)
-					.body(ApiResponse.error(exception.getMessage()));
+					.body(ApiResponse.error(
+                            "Doctor schedule conflicts with an existing schedule"
+                    ));
 		}
 
 		@ExceptionHandler(InvalidDoctorScheduleException.class)
@@ -227,14 +225,14 @@ public class GlobalExceptionHandler {
 				InvalidDoctorScheduleException exception
 		) {
 			return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-					.body(ApiResponse.error(exception.getMessage()));
+					.body(ApiResponse.error("Invalid doctor schedule request"));
 		}
         @ExceptionHandler(ScheduleExceptionNotFoundException.class)
         public ResponseEntity<ApiResponse<Void>> handleScheduleExceptionNotFound(
                 ScheduleExceptionNotFoundException exception
         ) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error(exception.getMessage()));
+                .body(ApiResponse.error("Schedule exception not found"));
         }
 
         @ExceptionHandler(ScheduleExceptionConflictException.class)
@@ -242,7 +240,9 @@ public class GlobalExceptionHandler {
                 ScheduleExceptionConflictException exception
         ) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(ApiResponse.error(exception.getMessage()));
+                .body(ApiResponse.error(
+                        "Schedule exception conflicts with an existing schedule"
+                ));
         }
 
         @ExceptionHandler(InvalidScheduleExceptionRequestException.class)
@@ -250,7 +250,7 @@ public class GlobalExceptionHandler {
                 InvalidScheduleExceptionRequestException exception
         ) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(ApiResponse.error(exception.getMessage()));
+                .body(ApiResponse.error("Invalid schedule exception request"));
         }
 
         @ExceptionHandler(InvalidAvailabilityDateException.class)
@@ -258,7 +258,7 @@ public class GlobalExceptionHandler {
                 InvalidAvailabilityDateException exception
         ) {
         return ResponseEntity.badRequest().body(
-                ApiResponse.error(exception.getMessage())
+                ApiResponse.error("Invalid availability date")
         );
         }
 
@@ -267,7 +267,7 @@ public class GlobalExceptionHandler {
                 DoctorProfileNotFoundException exception
         ) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
-                ApiResponse.error(exception.getMessage())
+                ApiResponse.error("Doctor profile not found")
         );
         }
 
@@ -276,7 +276,7 @@ public class GlobalExceptionHandler {
                 AppointmentSlotUnavailableException exception
         ) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(
-                ApiResponse.error(exception.getMessage())
+                ApiResponse.error("Appointment slot is unavailable")
         );
         }
 
@@ -285,7 +285,7 @@ public class GlobalExceptionHandler {
                 AppointmentBookingConflictException exception
         ) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(
-                ApiResponse.error(exception.getMessage())
+                ApiResponse.error("Appointment booking conflicts with existing data")
         );
         }
 
@@ -294,7 +294,7 @@ public class GlobalExceptionHandler {
                 PatientBookingNotAllowedException exception
         ) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
-                ApiResponse.error(exception.getMessage())
+                ApiResponse.error("Patient is not allowed to book this appointment")
         );
         }
 
@@ -303,7 +303,7 @@ public class GlobalExceptionHandler {
                 PatientProfileRequiredException exception
         ) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
-                ApiResponse.error(exception.getMessage())
+                ApiResponse.error("A patient profile is required")
         );
         }
 
@@ -322,7 +322,7 @@ public class GlobalExceptionHandler {
                 AppointmentNotFoundException exception
         ) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
-                ApiResponse.error(exception.getMessage())
+                ApiResponse.error("Appointment not found")
         );
         }
 
@@ -332,7 +332,7 @@ public class GlobalExceptionHandler {
         ) {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error("Appointment cancellation is not allowed"));
         }
 
         @ExceptionHandler(AppointmentReschedulingNotAllowedException.class)
@@ -341,7 +341,7 @@ public class GlobalExceptionHandler {
         ) {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error("Appointment rescheduling is not allowed"));
         }
 
         @ExceptionHandler(AppointmentStatusTransitionException.class)
@@ -350,7 +350,9 @@ public class GlobalExceptionHandler {
         ) {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error(
+                        "Appointment status transition is not allowed"
+                ));
         }
 
         @ExceptionHandler(NotificationNotFoundException.class)
@@ -359,7 +361,7 @@ public class GlobalExceptionHandler {
         ) {
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error(exception.getMessage()));
+                .body(ApiResponse.error("Notification not found"));
         }
        
         @ExceptionHandler(NotificationRetryNotAllowedException.class)
@@ -368,6 +370,24 @@ public class GlobalExceptionHandler {
         ) {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
-                .body(ApiResponse.error(exception.getMessage()));
+                    .body(ApiResponse.error("Notification retry is not allowed"));
+        }
+
+        private String safeStatusMessage(int statusCode) {
+            return switch (statusCode) {
+                case 400 -> "Invalid request";
+                case 401 -> "Authentication is required";
+                case 403 -> "Access denied";
+                case 404 -> "Resource not found";
+                case 409 -> "Request conflicts with the current state";
+                case 413 -> "Request exceeds the allowed size";
+                case 415 -> "Unsupported request format";
+                case 422 -> "Request could not be processed";
+                case 429 -> "Too many requests";
+                case 502 -> "Unable to complete the request";
+                case 503 -> "Service is temporarily unavailable";
+                case 504 -> "Request timed out";
+                default -> "An unexpected error occurred";
+            };
         }
 }
